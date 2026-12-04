@@ -15,6 +15,7 @@ changing quickly. Expect breaking changes, and pin a commit.
 | [`packages/integrations`](packages/integrations) | Convex component: a registry of the external systems an app talks to and how each credential is found. Stores no secrets. |
 | [`packages/ingestion`](packages/ingestion) | Convex component for pipeline state (pipelines, cursors, runs, errors), plus the sync engine, a Nango client, source handlers (Gmail, Google Workspace, Google Sheets, Notion, Tiller) and an append-only Postgres landing-table writer. |
 | [`packages/warehouse`](packages/warehouse) | Postgres warehouse adapter: read-only queries, table and view management, transactional app-table writes. Plain TypeScript. |
+| [`packages/org-mcp`](packages/org-mcp) | An app's MCP server: seven fixed tools (guide, read, edit, draft, write, feedback, query_warehouse), every action behind them as a capability in one of four permission classes, plus the OAuth discovery helpers for Better Auth's `mcp` plugin. |
 | [`infra/deploy`](infra/deploy) | One deployment as one Docker Compose project: Postgres, self-hosted Convex, the frontend server, dbt. Scripts for setup, backup, restore, health checks and scheduled jobs. |
 | [`tools`](tools) | `bq_to_pg.py` (BigQuery into Postgres, for migrating) and `pg_to_bq.py` (Postgres into BigQuery, for off-box backups). |
 

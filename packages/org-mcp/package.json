@@ -1,0 +1,16 @@
+{
+  "name": "@nexus/org-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "An org's MCP server on Convex: seven fixed tools (guide, read, edit, draft, write, feedback, query_warehouse) with every action behind them as a capability, plus the OAuth discovery helpers for Better Auth's mcp plugin.",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "peerDependencies": {
+    "convex": "^1.51.1",
+    "convex-mcp-gateway": "0.7.0"
+  }
+}

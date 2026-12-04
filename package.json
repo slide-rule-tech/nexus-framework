@@ -3,14 +3,19 @@
   "private": true,
   "description": "Building blocks for a single-tenant Nexus app: Convex components and libraries for integrations, ingestion and a Postgres warehouse, plus Docker deploy tooling.",
   "license": "Apache-2.0",
-  "workspaces": ["packages/*"],
-  "engines": { "node": ">=22" },
+  "workspaces": [
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
     "convex": "^1.51.1",
-    "typescript": "^5.8.3"
+    "typescript": "^5.8.3",
+    "convex-mcp-gateway": "0.7.0"
   }
 }
