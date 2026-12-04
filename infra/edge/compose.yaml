@@ -1,0 +1,29 @@
+# The edge: one Caddy per host, in front of every deployment on it. It answers
+# the deployments' names on :443, gets their certificates from Let's Encrypt
+# through Google Cloud DNS, keeps tailnet-only names tailnet-only, and lets the
+# public name through only for the paths its site file allows.
+#
+#   infra/edge/edge -d <edge-dir> up -d       (see README.md)
+#
+# Host networking: Caddy sees each client's real address, which the
+# tailnet-only check needs, and reaches the deployments on 127.0.0.1.
+name: edge
+services:
+  caddy:
+    image: ${EDGE_IMAGE:-nexus-edge:local}
+    build: .
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      GCP_PROJECT: ${GCP_PROJECT:?set GCP_PROJECT in the edge .env}
+      GOOGLE_APPLICATION_CREDENTIALS: /secrets/gcp-dns.json
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${EDGE_DIR:?}/sites:/etc/caddy/sites:ro
+      - ${EDGE_DIR:?}/data:/data
+      - ${EDGE_DIR:?}/config:/config
+      - ${GCP_DNS_KEYFILE:?set GCP_DNS_KEYFILE in the edge .env}:/secrets/gcp-dns.json:ro
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }
+    mem_limit: 256m

@@ -111,3 +111,14 @@ Nothing is published on a public interface. Containers bind to `127.0.0.1`.
 `versions.env` pins Postgres and both Convex images by digest. To upgrade
 Convex: `backup.sh`, change both digests together (backend and dashboard must
 match), `dc up -d`, `verify.sh`.
+
+## A development deployment
+
+A second deployment folder beside live, with its own ports and
+`NEXUS_DEPLOYMENT_KIND=dev` in its `.env`. `refresh-dev.sh -d <dev-dir>
+<snapshot>` deletes its data and restores a snapshot of live into it (last
+night's `backup.sh` output), then sets the dev deployment's own Convex env from
+its `.env`. Live's Nango and Anthropic keys and the schedules do not come
+across. It refuses any folder without the dev marker.
+
+For names and certificates in front of both, see `../edge`.

@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# docker compose for the edge, with its folder's .env and nothing from the
+# calling shell (same reason as infra/deploy/dc).
+#   infra/edge/edge -d <edge-dir> <compose args...>
+set -euo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+dir="${EDGE_DIR:-}"
+if [[ "${1:-}" == "-d" ]]; then dir="$2"; shift 2; fi
+[[ -n "$dir" && -f "$dir/.env" ]] || { echo "usage: edge -d <edge-dir> <compose args>  (the dir needs a .env)" >&2; exit 1; }
+dir="$(cd "$dir" && pwd)"
+exec env -i PATH="$PATH" HOME="$HOME" EDGE_DIR="$dir" \
+  docker compose -f "$here/compose.yaml" --project-directory "$here" --env-file "$dir/.env" "$@"

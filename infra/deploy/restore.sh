@@ -28,5 +28,10 @@ echo "[restore] warehouse"
 "$here/dc" -d "$dir" exec -T -e PGPASSWORD="$POSTGRES_SUPERUSER_PASSWORD" postgres \
   pg_restore -U postgres -d warehouse --no-owner --role=warehouse_owner --exit-on-error < "$snap/warehouse.dump"
 echo "[restore] convex functions + data"
-( cd "$app" && "$here/convex" -d "$dir" deploy -y >/dev/null && "$here/convex" -d "$dir" import --replace-all -y "$snap/convex.zip" >/dev/null )
+# A fresh backend has no env yet, and the auth config refuses to deploy without
+# JWKS. A placeholder lets the functions go up; app-env.sh installs the real
+# set after the import brings back the signing keys.
+( cd "$app"
+  "$here/convex" -d "$dir" env get JWKS 2>/dev/null | grep -q . || "$here/convex" -d "$dir" env set JWKS '[]' >/dev/null
+  "$here/convex" -d "$dir" deploy -y >/dev/null && "$here/convex" -d "$dir" import --replace-all -y "$snap/convex.zip" >/dev/null )
 echo "[restore] done. Set the app's Convex env vars (infra/deploy/app-env.sh) and run verify.sh -d $dir"

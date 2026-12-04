@@ -1,0 +1,30 @@
+{
+	admin off
+	# Every certificate through a DNS-01 challenge in Google Cloud DNS: works
+	# for names that resolve to tailnet addresses, and needs no open port.
+	acme_dns googleclouddns {
+		gcp_project {$GCP_PROJECT}
+	}
+}
+
+# For a name only the tailnet (and the host's own containers) may use. A
+# request from anywhere else is dropped without a response, whatever its
+# Host header says.
+(tailnet_only) {
+	@outside not remote_ip 100.64.0.0/10 fd7a:115c:a1e0::/48 127.0.0.0/8 ::1 172.16.0.0/12 10.0.0.0/8 192.168.0.0/16
+	abort @outside
+}
+
+# For a public name in front of an app's MCP: only the MCP endpoint and the
+# OAuth paths an MCP client needs. Everything else is 404.
+(mcp_only) {
+	@mcp path /mcp /mcp/ /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/* /.well-known/oauth-authorization-server /api/auth/mcp/*
+	handle @mcp {
+		reverse_proxy {args[0]}
+	}
+	handle {
+		respond 404
+	}
+}
+
+import /etc/caddy/sites/*.caddy
