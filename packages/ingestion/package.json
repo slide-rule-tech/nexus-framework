@@ -1,0 +1,23 @@
+{
+  "name": "@nexus/ingestion",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Ingestion block: a Convex component for pipeline state (pipelines, cursors, runs, errors) plus a default-runtime library (sync engine, Nango client, source handlers, landing-table writer) the app mounts.",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./convex.config": "./src/component/convex.config.ts",
+    "./types": "./src/types.ts"
+  },
+  "dependencies": {
+    "html-to-text": "^9.0.5"
+  },
+  "devDependencies": {
+    "@types/html-to-text": "^9.0.4"
+  },
+  "peerDependencies": {
+    "convex": "^1.51.1"
+  }
+}

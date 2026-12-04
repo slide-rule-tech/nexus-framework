@@ -1,0 +1,21 @@
+{
+  "name": "@nexus/warehouse",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Postgres warehouse adapter: the four-action warehouse contract (executeQuery / ensureTable / ensureView / loadRows) plus transactional app-table writes. Plain TypeScript; no Convex imports.",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./sql": "./src/sql.ts",
+    "./readOnly": "./src/readOnly.ts"
+  },
+  "dependencies": {
+    "pg": "^8.13.1",
+    "postgres-array": "^2.0.0"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.11.10"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "@nexus/integrations",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A generic integrations registry as a Convex component: one table naming each external system an app talks to and how its credential is found.",
+  "exports": {
+    "./convex.config": "./src/component/convex.config.ts",
+    "./types": "./src/types.ts"
+  },
+  "peerDependencies": {
+    "convex": "^1.51.1"
+  }
+}

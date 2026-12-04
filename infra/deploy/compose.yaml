@@ -1,0 +1,166 @@
+# One deployment of a Nexus app: Postgres (Convex's store + the warehouse),
+# the self-hosted Convex backend, the frontend server and dbt.
+#
+# Nothing here is machine-specific. State lives in ${DATA_DIR}; settings and
+# secrets in the .env beside it. Moving hosts = restore.sh + up. See README.md.
+name: ${COMPOSE_PROJECT_NAME:-nexus}
+
+x-common: &common
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  postgres:
+    <<: *common
+    image: ${POSTGRES_IMAGE}
+    command:
+      - postgres
+      - -c
+      - shared_buffers=${PG_SHARED_BUFFERS:-1GB}
+      - -c
+      - work_mem=${PG_WORK_MEM:-32MB}
+      - -c
+      - maintenance_work_mem=256MB
+      - -c
+      - max_connections=${PG_MAX_CONNECTIONS:-80}
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD}
+      CONVEX_DB_PASSWORD: ${CONVEX_DB_PASSWORD}
+      WAREHOUSE_OWNER_PASSWORD: ${WAREHOUSE_OWNER_PASSWORD}
+      WAREHOUSE_WRITER_PASSWORD: ${WAREHOUSE_WRITER_PASSWORD}
+      WAREHOUSE_READER_PASSWORD: ${WAREHOUSE_READER_PASSWORD}
+    volumes:
+      - ${DATA_DIR:-./data}/postgres:/var/lib/postgresql/data
+      - ${DEPLOY_DIR:-.}/postgres-init:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "127.0.0.1:${HOST_POSTGRES_PORT:-15432}:5432"
+    shm_size: 512m
+    mem_limit: ${PG_MEM_LIMIT:-4g}
+    cpus: ${PG_CPUS:-4}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d warehouse"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    <<: *common
+    image: ${CONVEX_BACKEND_IMAGE}
+    stop_grace_period: 10s
+    stop_signal: SIGINT
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      INSTANCE_NAME: ${INSTANCE_NAME:-convex-self-hosted}
+      INSTANCE_SECRET: ${INSTANCE_SECRET}
+      CONVEX_CLOUD_ORIGIN: ${CONVEX_CLOUD_ORIGIN}
+      CONVEX_SITE_ORIGIN: ${CONVEX_SITE_ORIGIN}
+      POSTGRES_URL: postgresql://convex:${CONVEX_DB_PASSWORD}@postgres:5432
+      DO_NOT_REQUIRE_SSL: "1"
+      DISABLE_BEACON: "true"
+      DISABLE_METRICS_ENDPOINT: "true"
+      DOCUMENT_RETENTION_DELAY: "172800"
+      RUST_LOG: ${RUST_LOG:-info}
+    volumes:
+      - ${DATA_DIR:-./data}/convex:/convex/data
+    ports:
+      - "127.0.0.1:${HOST_CONVEX_API_PORT:-13210}:3210"
+      - "127.0.0.1:${HOST_CONVEX_SITE_PORT:-13211}:3211"
+    mem_limit: ${CONVEX_MEM_LIMIT:-2g}
+    cpus: ${CONVEX_CPUS:-4}
+    healthcheck:
+      test: curl -f http://localhost:3210/version
+      interval: 5s
+      start_period: 10s
+
+  # Node actions and the auth layer call the backend at its PUBLIC origins
+  # (CONVEX_CLOUD_ORIGIN / CONVEX_SITE_ORIGIN) from inside the backend
+  # container. When the host's `tailscale serve` fronts the deployment, that
+  # name is not reachable from a container (tailscaled listens on the tailnet
+  # interface only). This service answers for the same name and ports on the
+  # project network, with the host's own tailnet certificate, and forwards to
+  # the backend. Not needed when the deployment has its own Tailscale service.
+  origin:
+    <<: *common
+    image: caddy:2-alpine
+    profiles: ["origin"]
+    depends_on:
+      backend: { condition: service_healthy }
+    environment:
+      ORIGIN_HOST: ${ORIGIN_HOST:-localhost}
+      ORIGIN_API_PORT: ${SERVE_API_PORT:-4210}
+      ORIGIN_SITE_PORT: ${SERVE_SITE_PORT:-4211}
+    volumes:
+      - ${DEPLOY_DIR:-.}/origin/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${DATA_DIR:-./data}/origin-certs:/certs:ro
+    networks:
+      default:
+        aliases: ["${ORIGIN_HOST:-origin.invalid}"]
+    mem_limit: 128m
+
+  dashboard:
+    <<: *common
+    image: ${CONVEX_DASHBOARD_IMAGE}
+    profiles: ["admin"]
+    stop_grace_period: 10s
+    stop_signal: SIGINT
+    depends_on:
+      backend: { condition: service_healthy }
+    environment:
+      NEXT_PUBLIC_DEPLOYMENT_URL: ${CONVEX_CLOUD_ORIGIN}
+      NEXT_PUBLIC_LOAD_MONACO_INTERNALLY: "true"
+    ports:
+      - "127.0.0.1:${HOST_DASHBOARD_PORT:-16791}:6791"
+    mem_limit: 512m
+
+  web:
+    <<: *common
+    image: ${WEB_IMAGE:-nexus-web:local}
+    profiles: ["web"]
+    depends_on:
+      backend: { condition: service_healthy }
+    environment:
+      PORT: "3000"
+      HOST: 0.0.0.0
+      CONVEX_SITE_INTERNAL_URL: http://backend:3211
+    ports:
+      - "127.0.0.1:${HOST_WEB_PORT:-13000}:3000"
+    mem_limit: ${WEB_MEM_LIMIT:-768m}
+    cpus: 2
+
+  dbt:
+    image: ${DBT_IMAGE:-nexus-dbt:local}
+    profiles: ["dbt"]
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      DBT_PG_HOST: postgres
+      DBT_PG_PORT: "5432"
+      DBT_PG_USER: warehouse_owner
+      DBT_PG_PASSWORD: ${WAREHOUSE_OWNER_PASSWORD}
+      DBT_PG_DBNAME: warehouse
+      DBT_THREADS: ${DBT_THREADS:-8}
+    mem_limit: ${DBT_MEM_LIMIT:-4g}
+    cpus: ${DBT_CPUS:-8}
+
+  # The deployment's own tailnet address (optional). With TS_AUTHKEY set, the
+  # stack is reachable at https://${TS_HOSTNAME}.<tailnet>.ts.net wherever it
+  # runs, so the address survives a move. Without it, use the host's
+  # `tailscale serve` (serve-host.sh).
+  tailscale:
+    <<: *common
+    image: tailscale/tailscale:stable
+    profiles: ["tailnet"]
+    hostname: ${TS_HOSTNAME:-nexus}
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:-}
+      TS_HOSTNAME: ${TS_HOSTNAME:-nexus}
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_SERVE_CONFIG: /config/serve.json
+      TS_USERSPACE: "true"
+    volumes:
+      - ${DATA_DIR:-./data}/tailscale:/var/lib/tailscale
+      - ${DEPLOY_DIR:-.}/tailscale:/config:ro
+    mem_limit: 256m

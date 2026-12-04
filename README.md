@@ -1,0 +1,68 @@
+# Nexus framework
+
+Building blocks for a single-tenant data app: one client, one deployment, in
+infrastructure the client owns. Each app is its own repo (its frontend, its
+Convex functions, its dbt project) and uses this repo for the parts every app
+needs.
+
+**Status: early.** It is extracted from the first app built this way and is
+changing quickly. Expect breaking changes, and pin a commit.
+
+## What is here
+
+| Path | What it is |
+| --- | --- |
+| [`packages/integrations`](packages/integrations) | Convex component: a registry of the external systems an app talks to and how each credential is found. Stores no secrets. |
+| [`packages/ingestion`](packages/ingestion) | Convex component for pipeline state (pipelines, cursors, runs, errors), plus the sync engine, a Nango client, source handlers (Gmail, Google Workspace, Google Sheets, Notion, Tiller) and an append-only Postgres landing-table writer. |
+| [`packages/warehouse`](packages/warehouse) | Postgres warehouse adapter: read-only queries, table and view management, transactional app-table writes. Plain TypeScript. |
+| [`infra/deploy`](infra/deploy) | One deployment as one Docker Compose project: Postgres, self-hosted Convex, the frontend server, dbt. Scripts for setup, backup, restore, health checks and scheduled jobs. |
+| [`tools`](tools) | `bq_to_pg.py` (BigQuery into Postgres, for migrating) and `pg_to_bq.py` (Postgres into BigQuery, for off-box backups). |
+
+The dbt package for the shared data model is
+[`dbt-nexus`](https://github.com/slide-rule-tech/dbt-nexus), which has a
+Postgres dialect.
+
+## The shape of an app
+
+- **Postgres is the warehouse.** Source data lands in append-only tables,
+  dbt models it, and the app's pages query the models with SQL. BigQuery and
+  Snowflake are the planned alternatives.
+- **Convex is the application server:** auth, functions, scheduled jobs, file
+  storage and live updates. It holds application state, not the data the
+  pages query.
+- **Docker is the only host dependency.** A deployment is a folder (settings,
+  data, backups) and moves between hosts by backup and restore.
+
+## Using it
+
+An app repo adds this repo as a git submodule, lists `framework/packages/*`
+in its npm workspaces, and mounts the components in `convex/convex.config.ts`:
+
+```ts
+import { defineApp } from 'convex/server'
+import ingestion from '../../framework/packages/ingestion/src/component/convex.config'
+import integrations from '../../framework/packages/integrations/src/component/convex.config'
+
+const app = defineApp()
+app.use(integrations)
+app.use(ingestion)
+export default app
+```
+
+A Convex component cannot run Node code or read the app's environment. So the
+components hold state and plain functions only; the Node parts (the Postgres
+driver, Nango calls) are libraries the app calls from its own `'use node'`
+files. Each package's README says what the app has to provide.
+
+Deploying: [`infra/deploy/README.md`](infra/deploy/README.md).
+
+## Development
+
+```bash
+npm install
+npm run typecheck
+```
+
+## License
+
+[Apache-2.0](LICENSE)

@@ -1,0 +1,22 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - name: shell scripts parse
+        run: for f in infra/deploy/*.sh infra/deploy/dc infra/deploy/convex; do bash -n "$f"; done
+      - name: python tools compile
+        run: python3 -m py_compile tools/*.py

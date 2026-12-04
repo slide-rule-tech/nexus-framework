@@ -1,0 +1,12 @@
+{
+	auto_https off
+	admin off
+}
+https://{$ORIGIN_HOST}:{$ORIGIN_API_PORT} {
+	tls /certs/cert.pem /certs/key.pem
+	reverse_proxy backend:3210
+}
+https://{$ORIGIN_HOST}:{$ORIGIN_SITE_PORT} {
+	tls /certs/cert.pem /certs/key.pem
+	reverse_proxy backend:3211
+}

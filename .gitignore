@@ -1,0 +1,14 @@
+node_modules/
+.venv/
+.output/
+.nitro/
+.tanstack/
+dist/
+.env
+.env.local
+*.log
+.DS_Store
+target/
+dbt_packages/
+logs/
+__pycache__/

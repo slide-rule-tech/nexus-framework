@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# docker compose for one deployment directory.
+#   infra/deploy/dc [-d <deployment-dir>] <compose args…>
+# The deployment directory holds .env (settings + secrets) and data/ (state).
+set -euo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+dir="${NEXUS_DEPLOY_DIR:-}"
+if [[ "${1:-}" == "-d" ]]; then dir="$2"; shift 2; fi
+[[ -n "$dir" && -f "$dir/.env" ]] || { echo "usage: $(basename "$0") -d <deployment-dir> ... (or set NEXUS_DEPLOY_DIR); no .env in ${dir:-<unset>}" >&2; exit 1; }
+[[ -f "$dir/.env" ]] || { echo "no $dir/.env — run infra/deploy/init.sh first" >&2; exit 1; }
+docker=(docker); id -nG | grep -qw docker || docker=(sudo docker)
+# A clean environment: compose lets shell variables override the env files, so
+# a shell that has sourced ANOTHER deployment's .env would otherwise point this
+# command at the wrong project and data directory.
+exec env -i PATH="$PATH" HOME="$HOME" DEPLOY_DIR="$here" DATA_DIR="$dir/data" \
+  "${docker[@]}" compose --project-directory "$dir" -f "$here/compose.yaml" \
+  --env-file "$here/versions.env" --env-file "$dir/.env" "$@"
