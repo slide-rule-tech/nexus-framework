@@ -16,9 +16,11 @@
 }
 
 # For a public name in front of an app's MCP: only the MCP endpoint and the
-# OAuth paths an MCP client needs. Everything else is 404.
+# OAuth paths an MCP client needs, plus /mcp/upload/* (file uploads from the
+# client's code sandbox, each URL carrying a signed short-lived token).
+# Everything else is 404.
 (mcp_only) {
-	@mcp path /mcp /mcp/ /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/* /.well-known/oauth-authorization-server /api/auth/mcp/*
+	@mcp path /mcp /mcp/ /mcp/upload/* /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/* /.well-known/oauth-authorization-server /api/auth/mcp/*
 	handle @mcp {
 		reverse_proxy {args[0]}
 	}
