@@ -181,7 +181,7 @@ export async function getNangoConnection({
   secretKey: string
 }): Promise<any> {
   const url = new URL(
-    `${getNangoHost()}/connection/${encodeURIComponent(connectionId)}`,
+    `${getNangoHost()}/connections/${encodeURIComponent(connectionId)}`,
   )
   url.searchParams.set('provider_config_key', providerConfigKey)
   const response = await fetchWithNetworkRetry(url.toString(), {

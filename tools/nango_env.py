@@ -190,7 +190,7 @@ def cmd_import(a) -> int:
         pck, _, cid = spec.partition(":")
         if not cid:
             sys.exit(f"expected <provider_config_key>:<connection_id>, got {spec!r}")
-        s, conn = src.call("GET", f"/connection/{urllib.parse.quote(cid)}",
+        s, conn = src.call("GET", f"/connections/{urllib.parse.quote(cid)}",
                            query={"provider_config_key": pck, "refresh_token": "true"})
         if s != 200:
             print(f"  ✗ {pck}:{cid}: source refused ({err_text(conn)}); make a Connect link for it")
