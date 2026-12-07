@@ -119,6 +119,9 @@ A second deployment folder beside live, with its own ports and
 <snapshot>` deletes its data and restores a snapshot of live into it (last
 night's `backup.sh` output), then sets the dev deployment's own Convex env from
 its `.env`. Live's Nango and Anthropic keys and the schedules do not come
-across. It refuses any folder without the dev marker.
+across. It refuses any folder without the dev marker. Set
+`SOURCE_DEPLOYMENT_DIR` (live's folder) in the dev `.env`: the snapshot's
+sign-in keys are encrypted with live's `BETTER_AUTH_SECRET`, and the script
+copies it across.
 
 For names and certificates in front of both, see `../edge`.

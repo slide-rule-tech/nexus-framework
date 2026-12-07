@@ -15,6 +15,11 @@
 #   SITE_URL              the dev app's address (app-env.sh)
 #   MCP_DEV_TOKEN, MCP_DEV_USER_EMAIL   a dev-only MCP test token
 #   NANGO_SECRET_KEY, ANTHROPIC_API_KEY  only if dev should reach those
+#   SOURCE_DEPLOYMENT_DIR the deployment the snapshots come from (on this host).
+#                         Its BETTER_AUTH_SECRET is copied into dev: the
+#                         snapshot's sign-in keys are encrypted with it, and
+#                         with any other secret every page says
+#                         "Authentication required".
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 [[ "${1:-}" == "-d" && $# -eq 3 ]] || { echo "usage: refresh-dev.sh -d <dev-deployment-dir> <snapshot-dir>" >&2; exit 1; }
@@ -27,6 +32,20 @@ env_get() { sed -n "s/^$1=//p" "$dir/.env" | tail -1 | tr -d "\"'"; }
 [[ -f "$snap/warehouse.dump" && -f "$snap/convex.zip" ]] || { echo "not a snapshot: $snap" >&2; exit 1; }
 site_url="$(env_get SITE_URL)"
 [[ -n "$site_url" ]] || { echo "set SITE_URL in $dir/.env (the dev app's address)" >&2; exit 1; }
+
+src="$(env_get SOURCE_DEPLOYMENT_DIR)"
+if [[ -n "$src" ]]; then
+  [[ -f "$src/.env" ]] || { echo "SOURCE_DEPLOYMENT_DIR has no .env: $src" >&2; exit 1; }
+  secret="$(sed -n 's/^BETTER_AUTH_SECRET=//p' "$src/.env" | tail -1 | tr -d "\"'")"
+  [[ -n "$secret" ]] || { echo "no BETTER_AUTH_SECRET in $src/.env" >&2; exit 1; }
+  if [[ "$(env_get BETTER_AUTH_SECRET)" != "$secret" ]]; then
+    sed -i '/^BETTER_AUTH_SECRET=/d' "$dir/.env"
+    echo "BETTER_AUTH_SECRET='$secret'" >> "$dir/.env"
+    echo "[refresh-dev] BETTER_AUTH_SECRET copied from $src"
+  fi
+else
+  echo "[refresh-dev] WARNING: SOURCE_DEPLOYMENT_DIR unset; unless dev's BETTER_AUTH_SECRET equals the snapshot source's, sign-in will fail" >&2
+fi
 
 echo "[refresh-dev] stopping $dir and deleting its data"
 "$here/dc" -d "$dir" --profile '*' down --remove-orphans
