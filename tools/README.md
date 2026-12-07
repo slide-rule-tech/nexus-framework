@@ -210,3 +210,11 @@ NULL arrays, so there is no NULL to preserve there.
 - Row counts are compared after the copy; a source table that is being written
   during the copy can still differ in content. The tool re-counts BigQuery when
   the numbers disagree and reports `mismatch` if they still do.
+
+## nango_env.py
+
+Sets up a Nango environment for one app from a declared list of integrations
+(OAuth client credentials copied from another environment or a secrets file),
+imports existing connections under the same ids (refresh tokens included), and
+makes Connect links for the ones a person has to sign in to again. Dry run
+unless `--apply`; keys come from files. See the docstring.
