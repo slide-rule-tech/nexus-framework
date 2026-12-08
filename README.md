@@ -16,6 +16,9 @@ changing quickly. Expect breaking changes, and pin a commit.
 | [`packages/ingestion`](packages/ingestion) | Convex component for pipeline state (pipelines, cursors, runs, errors), plus the sync engine, a Nango client, source handlers (Gmail, Google Workspace, Google Sheets, Notion, Tiller) and an append-only Postgres landing-table writer. |
 | [`packages/warehouse`](packages/warehouse) | Postgres warehouse adapter: read-only queries, table and view management, transactional app-table writes. Plain TypeScript. |
 | [`packages/org-mcp`](packages/org-mcp) | An app's MCP server: seven fixed tools (guide, read, edit, draft, write, feedback, query_warehouse), every action behind them as a capability in one of four permission classes, plus the OAuth discovery helpers for Better Auth's `mcp` plugin. |
+| [`packages/query`](packages/query) | The query engine for pages: a fixed statement with named slots (`:from`) and optional clauses (`[[ and c in (:cs) ]]`), prepared into bound parameters for the warehouse. Plain TypeScript, no Convex, no driver. |
+| [`packages/ui`](packages/ui) | Rendering blocks for pages (`Stat`, …) and value formatting: each draws what it is given and fetches nothing. React and Tailwind, against the app's theme tokens. |
+| [`packages/react`](packages/react) | The blocks that talk to a backend: `NexusProvider` takes the app's `query(statement, values)` and `act(name, args)`; `useQuery`, `useAction` and `Metric` run on them. |
 | [`infra/deploy`](infra/deploy) | One deployment as one Docker Compose project: Postgres, self-hosted Convex, the frontend server, dbt. Scripts for setup, backup, restore, health checks and scheduled jobs. |
 | [`tools`](tools) | `bq_to_pg.py` (BigQuery into Postgres, for migrating) and `pg_to_bq.py` (Postgres into BigQuery, for off-box backups). |
 
@@ -55,6 +58,16 @@ components hold state and plain functions only; the Node parts (the Postgres
 driver, Nango calls) are libraries the app calls from its own `'use node'`
 files. Each package's README says what the app has to provide.
 
+The page packages (`ui`, `react`, `query`) are consumed as TypeScript source.
+The app serves `query` from one of its own functions that runs
+`@nexus/query`'s `prepare` and then its warehouse read, and lets Tailwind
+scan the blocks, which sit outside its `src/`:
+
+```css
+@source '../../../framework/packages/ui/src';
+@source '../../../framework/packages/react/src';
+```
+
 Deploying: [`infra/deploy/README.md`](infra/deploy/README.md).
 
 ## Development
@@ -62,7 +75,14 @@ Deploying: [`infra/deploy/README.md`](infra/deploy/README.md).
 ```bash
 npm install
 npm run typecheck
+npm test            # vitest: the query engine's tests
 ```
+
+Inside an app's checkout (`framework/` as a submodule), do not run
+`npm install` here: a `framework/node_modules` would give the app a second
+copy of React. Typecheck with the app's root install instead
+(`../node_modules/.bin/tsc -p tsconfig.json --noEmit`) and run the tests with
+`npx vitest run`.
 
 ## License
 
