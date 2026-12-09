@@ -17,6 +17,7 @@
     "@tanstack/react-query": "^5.108.4",
     "@types/node": "^24.0.0",
     "@types/react": "^19.1.8",
+    "@types/react-syntax-highlighter": "^15.5.13",
     "convex": "^1.51.1",
     "convex-mcp-gateway": "0.7.0",
     "react": "^19.1.0",

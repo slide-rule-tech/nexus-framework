@@ -68,6 +68,9 @@ export type DataTableProps<R extends Row = Row> = {
 
 const SEARCH_DELAY_MS = 250
 
+/** An export stops here (a server returns a bounded result). */
+export const EXPORT_ROW_LIMIT = 8000
+
 /**
  * A table fed by a statement. Every search, filter, sort and page change
  * builds a new statement (`tableStatements`) and runs it through the app's
@@ -125,7 +128,9 @@ export function DataTable<R extends Row = Row>({
         statements: tableStatements(statement, values, {
           search: { term, columns: searchColumns },
           filters,
-          sorts: [...sorts],
+          // The row key last, so rows that tie keep one order and paging
+          // neither repeats nor skips a row.
+          sorts: sorts.some((s) => s.column === rowKey) ? [...sorts] : [...sorts, { column: rowKey, direction: 'asc' }],
           page: { index: page, size: pageSize },
         }),
         error: null,
@@ -136,7 +141,7 @@ export function DataTable<R extends Row = Row>({
     }
     // `values` is compared by content.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [statement, valuesKey, term, searchColumns, filters, sorts, page, pageSize])
+  }, [statement, valuesKey, term, searchColumns, filters, sorts, rowKey, page, pageSize])
 
   const enabled = built.statements !== null
   const rows = useQuery(built.statements?.rows ?? '', built.statements?.values, { enabled, label: 'Rows' })
@@ -148,12 +153,13 @@ export function DataTable<R extends Row = Row>({
     const next = views.find((v) => v.key === key)
     setViewKey(key)
     setSorts(next?.sorts ?? defaultSorts)
+    setPicked({})
     setPage(0)
   }
 
   const exportRows = async () => {
     if (!built.statements) return
-    const result = await query(built.statements.all, built.statements.values)
+    const result = await query(`${built.statements.all}\nlimit ${EXPORT_ROW_LIMIT}`, built.statements.values)
     download(exportFilename ?? 'export.csv', toCsv(shown, result.rows))
   }
 

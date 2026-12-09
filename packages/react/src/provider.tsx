@@ -1,7 +1,9 @@
 import { QueryClient } from '@tanstack/react-query'
 import type { SlotValues } from '@nexus/query'
-import type { Tab } from '@nexus/ui'
-import { createContext, useContext, useState, type ReactNode } from 'react'
+import type { Tab, WarehouseInfo } from '@nexus/ui'
+
+import { NEXUS_QUERY_KEY } from './keys'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 
 /** One row as the warehouse returns it: column name to raw value. */
 export type Row = Record<string, unknown>
@@ -12,6 +14,8 @@ export type QueryResult = {
   columns: Array<string>
   /** What the server sent to the database, if it says: shown by the query inspector. */
   sql?: string
+  /** Where it ran, if the server says: shown by the query inspector. */
+  warehouse?: WarehouseInfo
 }
 
 /**
@@ -47,10 +51,16 @@ export type NexusProviderProps = NexusBackend & {
    */
   queryClient?: QueryClient
   inspectorTabs?: InspectorTabs
+  /**
+   * Anything that changes when data the page reads may have changed
+   * elsewhere: another browser's write, a job. Each change runs every query
+   * again. (A write through `act` in this browser does that by itself.)
+   */
+  version?: string | number
   children: ReactNode
 }
 
-export function NexusProvider({ query, act, queryClient, inspectorTabs, children }: NexusProviderProps) {
+export function NexusProvider({ query, act, queryClient, inspectorTabs, version, children }: NexusProviderProps) {
   const [ownClient] = useState(
     () =>
       queryClient ??
@@ -60,8 +70,15 @@ export function NexusProvider({ query, act, queryClient, inspectorTabs, children
         },
       }),
   )
+  const client = queryClient ?? ownClient
+  const seen = useRef(version)
+  useEffect(() => {
+    if (seen.current === version) return
+    seen.current = version
+    void client.invalidateQueries({ queryKey: [NEXUS_QUERY_KEY] })
+  }, [client, version])
   return (
-    <NexusContext.Provider value={{ query, act, inspectorTabs, queryClient: queryClient ?? ownClient }}>
+    <NexusContext.Provider value={{ query, act, inspectorTabs, queryClient: client }}>
       {children}
     </NexusContext.Provider>
   )

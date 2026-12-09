@@ -21,7 +21,14 @@ export { Combobox, type ComboboxProps, type Option } from './combobox'
 export { Input } from './input'
 export { Page, type PageProps } from './page'
 export { Popover, type PopoverProps } from './popover'
-export { dedent, QueryInspector, type InspectedQuery, type QueryInspectorProps } from './query-inspector'
+export {
+  dedent,
+  QueryInspector,
+  type InspectedQuery,
+  type QueryInspectorProps,
+  type WarehouseInfo,
+} from './query-inspector'
+export { classifyTable, extractTables, tableCategoryStyles, type TableCategory } from './sql-tables'
 export { SaveStatus, type SaveStatusProps } from './save-status'
 export { Sheet, type SheetProps } from './sheet'
 export { Stat, type StatProps } from './stat'

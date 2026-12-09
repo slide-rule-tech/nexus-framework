@@ -17,6 +17,8 @@
     "cmdk": "^1.1.1",
     "date-fns": "^4.1.0",
     "lucide-react": "^0.544.0",
+    "react-syntax-highlighter": "^16.1.0",
+    "sql-formatter": "^15.7.2",
     "tailwind-merge": "^3.3.1"
   },
   "peerDependencies": {

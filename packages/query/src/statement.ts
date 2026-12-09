@@ -204,7 +204,8 @@ function checkValue(name: string, value: unknown): SlotValue {
   )
 }
 
-const IN_BEFORE = /(\bnot\s+)?\bin\s*\(\s*$/i
+// `not` only as the keyword: not a qualified column (`t.not in (`).
+const IN_BEFORE = /((?<![.\w"])not\s+)?\bin\s*\(\s*$/i
 const CLOSE_AFTER = /^\s*\)/
 
 /**

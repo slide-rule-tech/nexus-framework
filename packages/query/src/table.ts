@@ -7,7 +7,7 @@
  * optional clauses go through `prepare` unchanged. Everything the person
  * typed or picked travels as a slot value (`:nexus_search`,
  * `:nexus_filter_0`, …) and is bound by the server, never written into the
- * SQL. Column names are quoted identifiers; page numbers are checked
+ * SQL. Column names are checked identifiers, quoted unless plain; page numbers are checked
  * integers. Postgres SQL (`ilike`, `cast(… as text)`, `nulls last`).
  */
 
@@ -18,7 +18,7 @@ export type SortDirection = 'asc' | 'desc'
 export type Sort = { column: string; direction: SortDirection }
 
 /**
- * - `eq` … `gte` compare with `value`.
+ * - `eq` … `gte` compare with `value`; `neq` and `not_in` keep rows with no value.
  * - `in` / `not_in` take a list; an empty list means no filter.
  * - `contains` is a case-insensitive substring match.
  * - `empty` / `not_empty` take no value: null or a blank string.
@@ -165,6 +165,8 @@ function filterClause(filter: Filter, slot: string, generated: Record<string, Sl
       }
       if (isEmptyValue(value)) return null
       generated[slot] = value
+      // Like not_in: "not X" keeps the rows that have no value.
+      if (op === 'neq') return `(${col} is null or ${col} <> :${slot})`
       return `${col} ${COMPARISON[op]} :${slot}`
     }
     default: {
@@ -176,10 +178,14 @@ function filterClause(filter: Filter, slot: string, generated: Record<string, Sl
 
 const COMPARISON = { eq: '=', neq: '<>', lt: '<', lte: '<=', gt: '>', gte: '>=' } as const
 
-/** A result column, as a quoted identifier on the wrapped statement. */
+/**
+ * A result column on the wrapped statement. A plain lower-case name is
+ * written bare (after the alias even a keyword is a column name, so
+ * `nexus_rows.order` is fine); anything else is a quoted identifier.
+ */
 function column(name: string): string {
   if (!name || name.length > 128) throw new StatementError(`"${name}" is not a column name`)
-  return `${ALIAS}."${name.replace(/"/g, '""')}"`
+  return /^[a-z_][a-z0-9_]*$/.test(name) ? `${ALIAS}.${name}` : `${ALIAS}."${name.replace(/"/g, '""')}"`
 }
 
 /** `%` and `_` match literally inside the term; `\` is Postgres's default LIKE escape. */

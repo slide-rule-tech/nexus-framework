@@ -5,8 +5,9 @@ import { useMemo } from 'react'
 
 import { useNexus, type QueryResult, type Row } from './provider'
 
-/** Every query this package runs is cached under this key prefix. */
-export const NEXUS_QUERY_KEY = 'nexus.query'
+import { NEXUS_QUERY_KEY } from './keys'
+
+export { NEXUS_QUERY_KEY }
 
 export type UseQueryResult = {
   rows: Array<Row>
@@ -44,6 +45,7 @@ export function useQuery(
   const error = result.error ? errorText(result.error) : null
   const rows = result.data?.rows
   const sql = result.data?.sql
+  const warehouse = result.data?.warehouse
   const inspect = useMemo<InspectedQuery>(
     () => ({
       label,
@@ -51,10 +53,11 @@ export function useQuery(
       values: values as Record<string, unknown>,
       runnable: tryInline(statement, values),
       sql,
+      warehouse,
       error,
       rowCount: rows?.length,
     }),
-    [label, statement, values, sql, error, rows],
+    [label, statement, values, sql, warehouse, error, rows],
   )
   return {
     rows: rows ?? [],

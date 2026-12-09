@@ -20,7 +20,7 @@ describe('tableStatements', () => {
     const p = prepare(t.rows, t.values)
     expect(p.sql).not.toContain('1=1')
     expect(p.sql).toContain(
-      `(cast(nexus_rows."name" as text) ilike @nexus_search or cast(nexus_rows."kind" as text) ilike @nexus_search)`,
+      `(cast(nexus_rows.name as text) ilike @nexus_search or cast(nexus_rows.kind as text) ilike @nexus_search)`,
     )
     expect(p.parameters.nexus_search).toBe(`%${term}%`)
   })
@@ -49,8 +49,8 @@ describe('tableStatements', () => {
       },
     )
     const p = prepare(t.rows, t.values)
-    expect(p.sql).toContain('nexus_rows."kind" = any(@nexus_filter_0)')
-    expect(p.sql).toContain('(nexus_rows."name" is null or nexus_rows."name" <> all(@nexus_filter_1))')
+    expect(p.sql).toContain('nexus_rows.kind = any(@nexus_filter_0)')
+    expect(p.sql).toContain('(nexus_rows.name is null or nexus_rows.name <> all(@nexus_filter_1))')
     expect(p.sql).not.toContain('nexus_filter_2')
     expect(p.parameters).toEqual({ nexus_filter_0: ['a', 'b'], nexus_filter_1: ['z'] })
   })
@@ -68,9 +68,9 @@ describe('tableStatements', () => {
       },
     )
     const p = prepare(t.rows, t.values)
-    expect(p.sql).toContain('nexus_rows."balance" >= @nexus_filter_0')
-    expect(p.sql).toContain('nexus_rows."name" is null')
-    expect(p.sql).toContain(`(nexus_rows."kind" is null or cast(nexus_rows."kind" as text) = '')`)
+    expect(p.sql).toContain('nexus_rows.balance >= @nexus_filter_0')
+    expect(p.sql).toContain('nexus_rows.name is null')
+    expect(p.sql).toContain(`(nexus_rows.kind is null or cast(nexus_rows.kind as text) = '')`)
     expect(p.parameters).toEqual({ nexus_filter_0: 10 })
   })
 
@@ -88,7 +88,7 @@ describe('tableStatements', () => {
       },
     )
     expect(t.rows).toMatch(
-      /order by nexus_rows\."balance" desc nulls last, nexus_rows\."name" asc nulls first\nlimit 50 offset 100$/,
+      /order by nexus_rows\.balance desc nulls last, nexus_rows\.name asc nulls first\nlimit 50 offset 100$/,
     )
     expect(t.count).toMatch(/^select cast\(count\(\*\) as integer\) as total from/)
     expect(t.count).toContain('= :nexus_filter_0')
@@ -97,9 +97,11 @@ describe('tableStatements', () => {
     expect(t.all).not.toContain('limit')
   })
 
-  it('quotes column names, so a name cannot break out', () => {
+  it('quotes a column name that is not plain, so it cannot break out', () => {
     const t = tableStatements(BASE, {}, { sorts: [{ column: 'x" desc; drop table things; --', direction: 'asc' }] })
     expect(t.rows).toContain('nexus_rows."x"" desc; drop table things; --" asc')
+    const mixed = tableStatements(BASE, {}, { sorts: [{ column: 'Total', direction: 'asc' }] })
+    expect(mixed.rows).toContain('nexus_rows."Total" asc')
   })
 
   it('keeps a trailing comment in the statement from swallowing the wrap', () => {
@@ -126,5 +128,19 @@ describe('inlineValues', () => {
         d: null,
       }),
     ).toBe(`select * from t where a = 'it''s' and b = any(array['x', 2])  and d = null`)
+  })
+})
+
+describe('review fixes', () => {
+  it('keeps rows with no value under neq', () => {
+    const t = tableStatements(BASE, {}, { filters: [{ column: 'kind', op: 'neq', value: 'a' }] })
+    expect(prepare(t.rows, t.values).sql).toContain('(nexus_rows.kind is null or nexus_rows.kind <> @nexus_filter_0)')
+  })
+
+  it('reads a column named not as a column, not the keyword', () => {
+    const t = tableStatements(BASE, {}, { filters: [{ column: 'not', op: 'in', value: ['x'] }] })
+    expect(prepare(t.rows, t.values).sql).toContain('nexus_rows.not = any(@nexus_filter_0)')
+    const n = tableStatements(BASE, {}, { filters: [{ column: 'not', op: 'not_in', value: ['x'] }] })
+    expect(prepare(n.rows, n.values).sql).toContain('nexus_rows.not is null or nexus_rows.not <> all(@nexus_filter_0)')
   })
 })
