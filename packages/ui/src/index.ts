@@ -8,7 +8,9 @@
  * reach any of them.
  *
  * Folders, the same in `@nexus/react`:
- * - `data-visualization/` shows data: figures, tables, charts.
+ * - `data-visualization/` shows data: figures, tables, charts. A chart is
+ *   d3 math and React SVG, built from parts (`charts/chart-parts.tsx`) that
+ *   a one-off chart can use too; no animation.
  * - `controls/` changes what is shown or saved: buttons, fields, pickers,
  *   tabs, search, filters, paging, export, date ranges.
  * - `overlays/` open over the page: sheets, popovers, the query inspector.
@@ -26,6 +28,34 @@ export {
 // Data visualization
 export { Stat, type StatProps } from './data-visualization/stat'
 export { Table, type Column, type TableProps, type TableRow, type TableSort } from './data-visualization/table'
+export { BarChart, type BarChartProps } from './data-visualization/charts/bar-chart'
+export { TimeSeriesChart, type TimeSeries, type TimeSeriesChartProps } from './data-visualization/charts/time-series-chart'
+export { nearestIndex, toNumber, toTime, valueExtent, type ChartRow } from './data-visualization/charts/chart-math'
+export {
+  AxisBottom,
+  AxisLeft,
+  ChartFrame,
+  ChartTooltip,
+  Crosshair,
+  formatDay,
+  formatNumber,
+  Grid,
+  Legend,
+  Point,
+  ReferenceLine,
+  seriesColor,
+  seriesStyle,
+  timeTickFormat,
+  TooltipRow,
+  type ChartClassNames,
+  type ChartPart,
+  type ChartSeries,
+  type LegendItem,
+  type Margin,
+  type Reference,
+  type Tick,
+  type ValueFormat,
+} from './data-visualization/charts/chart-parts'
 
 // Controls
 export { Button, type ButtonProps } from './controls/button'

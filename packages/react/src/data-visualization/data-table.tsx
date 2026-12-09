@@ -1,4 +1,5 @@
 import {
+  distinctStatement,
   StatementError,
   tableStatements,
   type Filter,
@@ -24,10 +25,16 @@ import { Inspector } from '../overlays/inspector'
 import { useNexus, type Row } from '../hooks/provider'
 
 export type DataTableColumn<R extends Row = Row> = Column<R> & {
-  /** Values to filter this column by, as a chip in the toolbar. */
-  filter?: ReadonlyArray<string | Option>
+  /**
+   * Filter by this column, as a chip in the toolbar: the values to offer, or
+   * `distinct` to offer the column's own values (read with one more
+   * statement; for a text column).
+   */
+  filter?: ReadonlyArray<string | Option> | 'distinct'
   /** The search box matches this column. */
   searchable?: boolean
+  /** Not drawn in the table; still searchable, filterable (its chip shows) and exported. */
+  hidden?: boolean
 }
 
 /** A named starting point: filters, sort and hidden columns. */
@@ -147,7 +154,10 @@ export function DataTable<R extends Row = Row>({
   const rows = useQuery(built.statements?.rows ?? '', built.statements?.values, { enabled, label: 'Rows' })
   const count = useQuery(built.statements?.count ?? '', built.statements?.values, { enabled, label: 'Row count' })
   const total = count.rows[0]?.total
-  const shown = columns.filter((c) => !view?.hidden?.includes(c.key))
+  // In this view: `hidden` columns are left out of the table but keep their
+  // chips and their place in the export; a view's own hidden ones go entirely.
+  const inView = columns.filter((c) => !view?.hidden?.includes(c.key))
+  const shown = inView.filter((c) => !c.hidden)
 
   const chooseView = (key: string) => {
     const next = views.find((v) => v.key === key)
@@ -160,10 +170,10 @@ export function DataTable<R extends Row = Row>({
   const exportRows = async () => {
     if (!built.statements) return
     const result = await query(`${built.statements.all}\nlimit ${EXPORT_ROW_LIMIT}`, built.statements.values)
-    download(exportFilename ?? 'export.csv', toCsv(shown, result.rows))
+    download(exportFilename ?? 'export.csv', toCsv(inView, result.rows))
   }
 
-  const filterable = shown.filter((c) => c.filter && c.filter.length > 0)
+  const filterable = inView.filter((c) => c.filter === 'distinct' || (c.filter && c.filter.length > 0))
 
   return (
     <Card
@@ -184,18 +194,25 @@ export function DataTable<R extends Row = Row>({
             <Tabs tabs={views.map((v) => ({ key: v.key, label: v.label }))} value={viewKey} onValueChange={chooseView} />
           )}
           {searchColumns.length > 0 && <SearchBox value={text} onValueChange={setText} />}
-          {filterable.map((column) => (
-            <FilterChip
-              key={column.key}
-              label={column.label}
-              options={column.filter!.map((o) => (typeof o === 'string' ? { value: o, label: o } : o))}
-              selected={picked[column.key] ?? []}
-              onSelectedChange={(list) => {
+          {filterable.map((column) => {
+            const chip = {
+              label: column.label,
+              selected: picked[column.key] ?? [],
+              onSelectedChange: (list: Array<string>) => {
                 setPicked((prev) => ({ ...prev, [column.key]: list }))
                 setPage(0)
-              }}
-            />
-          ))}
+              },
+            }
+            return column.filter === 'distinct' ? (
+              <DistinctFilterChip key={column.key} statement={statement} values={values} column={column.key} {...chip} />
+            ) : (
+              <FilterChip
+                key={column.key}
+                options={column.filter!.map((o) => (typeof o === 'string' ? { value: o, label: o } : o))}
+                {...chip}
+              />
+            )
+          })}
         </div>
         <Table
           columns={shown}
@@ -242,4 +259,30 @@ function download(filename: string, text: string) {
   link.download = filename
   link.click()
   URL.revokeObjectURL(url)
+}
+
+/** A filter chip offering a column's own values. */
+function DistinctFilterChip({
+  statement,
+  values,
+  column,
+  ...chip
+}: {
+  statement: string
+  values?: SlotValues
+  column: string
+  label: ReactNode
+  selected: Array<string>
+  onSelectedChange: (list: Array<string>) => void
+}) {
+  const distinct = useMemo(() => {
+    try {
+      return distinctStatement(statement, column)
+    } catch {
+      return null
+    }
+  }, [statement, column])
+  const { rows } = useQuery(distinct ?? '', values, { enabled: distinct !== null, label: `${column} values` })
+  const options = rows.map((r) => String(r.value)).map((v) => ({ value: v, label: v }))
+  return <FilterChip options={options} {...chip} />
 }

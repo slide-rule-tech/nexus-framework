@@ -23,6 +23,7 @@ export {
 export {
   RESERVED_SLOT_PREFIX,
   tableStatements,
+  distinctStatement,
   type Filter,
   type FilterOp,
   type Sort,

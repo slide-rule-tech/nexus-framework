@@ -71,7 +71,9 @@ lets Tailwind scan the blocks, which sit outside its `src/`:
 ```
 
 Inside `ui` and `react` the blocks sit in the same four folders:
-`data-visualization/` (figures, tables, charts), `controls/` (buttons,
+`data-visualization/` (figures, tables, charts: d3 for the math, React for
+the SVG, Tailwind for the look; each chart is built from parts a one-off
+chart can use too), `controls/` (buttons,
 fields, pickers, tabs, search, filters, paging, export, date ranges),
 `overlays/` (sheets, popovers, the query inspector) and `layout/` (the page,
 cards). `react` also has `hooks/`: `NexusProvider`, `useQuery` and
@@ -86,7 +88,7 @@ Deploying: [`infra/deploy/README.md`](infra/deploy/README.md).
 ```bash
 npm install
 npm run typecheck
-npm test            # vitest: the query engine's tests
+npm test            # vitest: the query engine's and the charts' tests
 ```
 
 Inside an app's checkout (`framework/` as a submodule), do not run
