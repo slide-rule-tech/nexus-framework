@@ -71,16 +71,7 @@ export function tableStatements(
   values: SlotValues,
   request: TableRequest,
 ): TableStatements {
-  const clash = slotsOf(statement).find((name) => name.startsWith(RESERVED_SLOT_PREFIX))
-  if (clash) {
-    throw new StatementError(
-      `:${clash} starts with "${RESERVED_SLOT_PREFIX}", which table statements keep for their own slots`,
-    )
-  }
-
-  // Leading blank lines and the trailing `;` go; indentation stays, so the
-  // wrapped statement reads like the page's.
-  const base = statement.replace(/^\s*\n/, '').replace(/;?\s*$/, '')
+  const base = baseOf(statement)
   const generated: Record<string, SlotValue> = {}
   const where: Array<string> = []
 
@@ -177,6 +168,28 @@ function filterClause(filter: Filter, slot: string, generated: Record<string, Sl
 }
 
 const COMPARISON = { eq: '=', neq: '<>', lt: '<', lte: '<=', gt: '>', gte: '>=' } as const
+
+/**
+ * The distinct values of one column of `statement`, as text in a column
+ * `value`, for a filter's options: nulls left out, in order, at most `limit`.
+ * Run it with the statement's own values.
+ */
+export function distinctStatement(statement: string, name: string, limit = 200): string {
+  if (!Number.isInteger(limit) || limit < 1) throw new StatementError(`limit must be a positive integer, not ${limit}`)
+  const col = column(name)
+  return `select distinct cast(${col} as text) as value from (\n${baseOf(statement)}\n) as ${ALIAS}\nwhere ${col} is not null\norder by 1\nlimit ${limit}`
+}
+
+/** The statement to wrap: leading blank lines and a trailing `;` go, indentation stays. */
+function baseOf(statement: string): string {
+  const clash = slotsOf(statement).find((name) => name.startsWith(RESERVED_SLOT_PREFIX))
+  if (clash) {
+    throw new StatementError(
+      `:${clash} starts with "${RESERVED_SLOT_PREFIX}", which table statements keep for their own slots`,
+    )
+  }
+  return statement.replace(/^\s*\n/, '').replace(/;?\s*$/, '')
+}
 
 /**
  * A result column on the wrapped statement. A plain lower-case name is

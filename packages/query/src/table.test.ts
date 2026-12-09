@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { inlineValues, prepare, StatementError } from './statement'
-import { tableStatements } from './table'
+import { distinctStatement, tableStatements } from './table'
 
 const BASE = `select id, name, kind, balance from things where true [[ and kind = :kind ]]`
 
@@ -142,5 +142,19 @@ describe('review fixes', () => {
     expect(prepare(t.rows, t.values).sql).toContain('nexus_rows.not = any(@nexus_filter_0)')
     const n = tableStatements(BASE, {}, { filters: [{ column: 'not', op: 'not_in', value: ['x'] }] })
     expect(prepare(n.rows, n.values).sql).toContain('nexus_rows.not is null or nexus_rows.not <> all(@nexus_filter_0)')
+  })
+})
+
+describe('distinctStatement', () => {
+  it('reads one column of the statement, without nulls, in order', () => {
+    const sql = distinctStatement('select * from t where t.x = :x;', 'category')
+    expect(sql).toBe(
+      'select distinct cast(nexus_rows.category as text) as value from (\nselect * from t where t.x = :x\n) as nexus_rows\nwhere nexus_rows.category is not null\norder by 1\nlimit 200',
+    )
+    expect(prepare(sql, { x: 1 }).sql).toContain('t.x = @x')
+  })
+  it('quotes an odd column name and checks the limit', () => {
+    expect(distinctStatement('select 1', 'Total "x"')).toContain('nexus_rows."Total ""x"""')
+    expect(() => distinctStatement('select 1', 'c', 0)).toThrow()
   })
 })

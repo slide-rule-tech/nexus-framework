@@ -8,8 +8,9 @@
  *   server only through these.
  *
  * The blocks are wired versions of `@nexus/ui`'s, in the same folders:
- * - `data-visualization/`: `Metric` (a `Stat` fed by a statement) and
- *   `DataTable` (a table fed by a statement).
+ * - `data-visualization/`: `Metric` (a `Stat` fed by a statement),
+ *   `DataTable` (a table fed by a statement) and `Chart` (any chart fed by a
+ *   statement: it hands the rows to a ready chart or one built from parts).
  * - `controls/`: `ActionInput` and `ActionSelect`, fields that save through
  *   an action.
  * - `overlays/`: `Inspector`, the query inspector with the app's own tabs.
@@ -33,6 +34,7 @@ export {
 } from './hooks/hooks'
 
 // Data visualization
+export { Chart, type ChartProps } from './data-visualization/chart'
 export { DataTable, type DataTableColumn, type DataTableProps, type TableView } from './data-visualization/data-table'
 export { Metric, type MetricProps } from './data-visualization/metric'
 

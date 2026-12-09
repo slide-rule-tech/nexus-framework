@@ -20,6 +20,8 @@ export type Column<R extends TableRow = TableRow> = {
   sortable?: boolean
   /** Classes for this column's cells. */
   className?: string
+  /** What the column means, shown when the header is hovered. */
+  help?: string
 }
 
 export type TableSort = { column: string; direction: 'asc' | 'desc' }
@@ -85,8 +87,10 @@ export function Table<R extends TableRow>({
                   key={column.key}
                   scope="col"
                   aria-sort={sort ? (sort.direction === 'asc' ? 'ascending' : 'descending') : undefined}
+                  title={column.help}
                   className={cn(
                     'text-muted-foreground h-10 px-2 align-middle font-medium whitespace-nowrap',
+                    column.help && 'cursor-help underline decoration-dotted underline-offset-4',
                     alignOf(column) === 'right' ? 'text-right' : 'text-left',
                   )}
                 >

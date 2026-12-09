@@ -212,6 +212,10 @@ function Highlighted({ sql }: { sql: string }) {
       language="sql"
       useInlineStyles={false}
       wrapLongLines
+      // Without this the default theme's inline style lands on <code>
+      // (white-space: pre, black text, a white text shadow), even with
+      // inline styles off.
+      codeTagProps={{ className: 'language-sql' }}
       PreTag="pre"
       className={cn(
         'bg-muted/40 dark:bg-muted/30 m-0 overflow-x-auto rounded-md p-4 pr-20 font-mono text-[13px] leading-[1.6] whitespace-pre-wrap [&_code]:break-words [&_code]:whitespace-pre-wrap',
