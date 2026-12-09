@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
-import { cn } from './cn'
-import { formatValue, type FormatSpec } from './format'
+import { cn } from '../cn'
+import { formatValue, type FormatSpec } from '../format'
 
 export type StatProps = {
   label: ReactNode

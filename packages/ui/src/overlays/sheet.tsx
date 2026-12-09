@@ -2,7 +2,7 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { XIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 
-import { cn } from './cn'
+import { cn } from '../cn'
 
 export type SheetProps = {
   open: boolean

@@ -1,6 +1,6 @@
 import { QueryInspector, type InspectedQuery } from '@nexus/ui'
 
-import { useNexus } from './provider'
+import { useNexus } from '../provider'
 
 export type InspectorProps = {
   /** The block's id: what the app's own tabs (comments) key on. */

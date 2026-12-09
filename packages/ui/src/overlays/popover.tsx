@@ -1,7 +1,7 @@
 import * as PopoverPrimitive from '@radix-ui/react-popover'
 import type { ReactNode } from 'react'
 
-import { cn } from './cn'
+import { cn } from '../cn'
 
 export type PopoverProps = {
   /** The element that opens it: one focusable element (a button). */

@@ -2,9 +2,9 @@ import { ChevronLeft, ChevronRight, Download, Loader2, SearchIcon, X } from 'luc
 import { useState, type ReactNode } from 'react'
 
 import { Button } from './button'
-import { cn } from './cn'
+import { cn } from '../cn'
 import type { Option } from './combobox'
-import { Popover } from './popover'
+import { Popover } from '../overlays/popover'
 
 export type SearchBoxProps = {
   value: string

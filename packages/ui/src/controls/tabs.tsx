@@ -1,7 +1,7 @@
 import * as TabsPrimitive from '@radix-ui/react-tabs'
 import type { ReactNode } from 'react'
 
-import { cn } from './cn'
+import { cn } from '../cn'
 
 export type Tab = { key: string; label: ReactNode; content?: ReactNode }
 

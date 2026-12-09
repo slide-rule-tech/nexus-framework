@@ -6,6 +6,13 @@
  *
  * Every block's root carries `data-block="<name>"`, so a stylesheet can
  * reach any of them.
+ *
+ * Folders, the same in `@nexus/react`:
+ * - `data-visualization/` shows data: figures, tables, charts.
+ * - `controls/` changes what is shown or saved: buttons, fields, pickers,
+ *   tabs, search, filters, paging, export, date ranges.
+ * - `overlays/` open over the page: sheets, popovers, the query inspector.
+ * - `layout/` frames a page: the page, cards.
  */
 export { cn } from './cn'
 export {
@@ -15,25 +22,16 @@ export {
   type FormatSpec,
   type FormatType,
 } from './format'
-export { Button, type ButtonProps } from './button'
-export { Card, type CardProps } from './card'
-export { Combobox, type ComboboxProps, type Option } from './combobox'
-export { Input } from './input'
-export { Page, type PageProps } from './page'
-export { Popover, type PopoverProps } from './popover'
-export {
-  dedent,
-  QueryInspector,
-  type InspectedQuery,
-  type QueryInspectorProps,
-  type WarehouseInfo,
-} from './query-inspector'
-export { classifyTable, extractTables, tableCategoryStyles, type TableCategory } from './sql-tables'
-export { SaveStatus, type SaveStatusProps } from './save-status'
-export { Sheet, type SheetProps } from './sheet'
-export { Stat, type StatProps } from './stat'
-export { Table, type Column, type TableProps, type TableRow, type TableSort } from './table'
-export { Tabs, type Tab, type TabsProps } from './tabs'
+
+// Data visualization
+export { Stat, type StatProps } from './data-visualization/stat'
+export { Table, type Column, type TableProps, type TableRow, type TableSort } from './data-visualization/table'
+
+// Controls
+export { Button, type ButtonProps } from './controls/button'
+export { Combobox, type ComboboxProps, type Option } from './controls/combobox'
+export { Input } from './controls/input'
+export { SaveStatus, type SaveStatusProps } from './controls/save-status'
 export {
   ExportButton,
   FilterChip,
@@ -43,4 +41,21 @@ export {
   type FilterChipProps,
   type PagerProps,
   type SearchBoxProps,
-} from './toolbar'
+} from './controls/table-controls'
+export { Tabs, type Tab, type TabsProps } from './controls/tabs'
+
+// Overlays
+export { Popover, type PopoverProps } from './overlays/popover'
+export {
+  dedent,
+  QueryInspector,
+  type InspectedQuery,
+  type QueryInspectorProps,
+  type WarehouseInfo,
+} from './overlays/query-inspector'
+export { Sheet, type SheetProps } from './overlays/sheet'
+export { classifyTable, extractTables, tableCategoryStyles, type TableCategory } from './overlays/sql-tables'
+
+// Layout
+export { Card, type CardProps } from './layout/card'
+export { Page, type PageProps } from './layout/page'

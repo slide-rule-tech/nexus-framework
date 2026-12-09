@@ -3,10 +3,10 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter'
 import { format as formatSQL } from 'sql-formatter'
 
-import { cn } from './cn'
+import { cn } from '../cn'
 import { Sheet } from './sheet'
 import { extractTables, tableCategoryStyles } from './sql-tables'
-import { Tabs, type Tab } from './tabs'
+import { Tabs, type Tab } from '../controls/tabs'
 
 /** Where a query ran, as the server reports it. */
 export type WarehouseInfo = { type: string; database?: string; schema?: string }

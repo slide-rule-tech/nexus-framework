@@ -1,6 +1,6 @@
 import type { ComponentProps } from 'react'
 
-import { cn } from './cn'
+import { cn } from '../cn'
 
 const VARIANT = {
   default: 'bg-primary text-primary-foreground shadow-xs hover:bg-primary/90',

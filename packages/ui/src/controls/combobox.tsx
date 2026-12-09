@@ -3,7 +3,7 @@ import { Command } from 'cmdk'
 import { Check, ChevronsUpDown, SearchIcon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 
-import { cn } from './cn'
+import { cn } from '../cn'
 
 export type Option = {
   value: string

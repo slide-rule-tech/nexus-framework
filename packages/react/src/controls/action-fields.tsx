@@ -1,7 +1,7 @@
 import { Combobox, Input, SaveStatus, cn, type Option } from '@nexus/ui'
 import { useEffect, useState } from 'react'
 
-import { useAction } from './hooks'
+import { useAction } from '../hooks'
 
 /** How long the check stays after a save. */
 const SAVED_MS = 4000

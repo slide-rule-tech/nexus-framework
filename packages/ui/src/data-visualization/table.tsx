@@ -1,8 +1,8 @@
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import type { MouseEvent, ReactNode } from 'react'
 
-import { cn } from './cn'
-import { formatValue, isTemporalFormat, type FormatSpec } from './format'
+import { cn } from '../cn'
+import { formatValue, isTemporalFormat, type FormatSpec } from '../format'
 
 export type TableRow = Record<string, unknown>
 
