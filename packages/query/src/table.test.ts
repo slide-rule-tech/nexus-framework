@@ -1,0 +1,130 @@
+import { describe, expect, it } from 'vitest'
+
+import { inlineValues, prepare, StatementError } from './statement'
+import { tableStatements } from './table'
+
+const BASE = `select id, name, kind, balance from things where true [[ and kind = :kind ]]`
+
+describe('tableStatements', () => {
+  it('wraps the statement and keeps its own slots', () => {
+    const t = tableStatements(BASE, { kind: 'a' }, {})
+    const p = prepare(t.rows, t.values)
+    expect(p.sql).toContain('kind = @kind')
+    expect(p.sql).toMatch(/^select \* from \(\nselect id/)
+    expect(p.parameters).toEqual({ kind: 'a' })
+  })
+
+  it('binds the search term instead of writing it into the SQL', () => {
+    const term = "x' or 1=1 --"
+    const t = tableStatements(BASE, {}, { search: { term, columns: ['name', 'kind'] } })
+    const p = prepare(t.rows, t.values)
+    expect(p.sql).not.toContain('1=1')
+    expect(p.sql).toContain(
+      `(cast(nexus_rows."name" as text) ilike @nexus_search or cast(nexus_rows."kind" as text) ilike @nexus_search)`,
+    )
+    expect(p.parameters.nexus_search).toBe(`%${term}%`)
+  })
+
+  it('escapes LIKE wildcards in the term', () => {
+    const t = tableStatements(BASE, {}, { search: { term: '50%_off\\', columns: ['name'] } })
+    expect(t.values.nexus_search).toBe('%50\\%\\_off\\\\%')
+  })
+
+  it('ignores a blank search', () => {
+    const t = tableStatements(BASE, {}, { search: { term: '  ', columns: ['name'] } })
+    expect(t.rows).not.toContain('nexus_search')
+    expect(t.values).toEqual({})
+  })
+
+  it('turns list filters into array comparisons and drops empty ones', () => {
+    const t = tableStatements(
+      BASE,
+      {},
+      {
+        filters: [
+          { column: 'kind', op: 'in', value: ['a', 'b'] },
+          { column: 'name', op: 'not_in', value: ['z'] },
+          { column: 'id', op: 'in', value: [] },
+        ],
+      },
+    )
+    const p = prepare(t.rows, t.values)
+    expect(p.sql).toContain('nexus_rows."kind" = any(@nexus_filter_0)')
+    expect(p.sql).toContain('(nexus_rows."name" is null or nexus_rows."name" <> all(@nexus_filter_1))')
+    expect(p.sql).not.toContain('nexus_filter_2')
+    expect(p.parameters).toEqual({ nexus_filter_0: ['a', 'b'], nexus_filter_1: ['z'] })
+  })
+
+  it('compares, and treats eq null as is null', () => {
+    const t = tableStatements(
+      BASE,
+      {},
+      {
+        filters: [
+          { column: 'balance', op: 'gte', value: 10 },
+          { column: 'name', op: 'eq', value: null },
+          { column: 'kind', op: 'empty' },
+        ],
+      },
+    )
+    const p = prepare(t.rows, t.values)
+    expect(p.sql).toContain('nexus_rows."balance" >= @nexus_filter_0')
+    expect(p.sql).toContain('nexus_rows."name" is null')
+    expect(p.sql).toContain(`(nexus_rows."kind" is null or cast(nexus_rows."kind" as text) = '')`)
+    expect(p.parameters).toEqual({ nexus_filter_0: 10 })
+  })
+
+  it('sorts and pages; count and all carry the filter but not the page', () => {
+    const t = tableStatements(
+      BASE,
+      {},
+      {
+        filters: [{ column: 'kind', op: 'eq', value: 'a' }],
+        sorts: [
+          { column: 'balance', direction: 'desc' },
+          { column: 'name', direction: 'asc' },
+        ],
+        page: { index: 2, size: 50 },
+      },
+    )
+    expect(t.rows).toMatch(
+      /order by nexus_rows\."balance" desc nulls last, nexus_rows\."name" asc nulls first\nlimit 50 offset 100$/,
+    )
+    expect(t.count).toMatch(/^select cast\(count\(\*\) as integer\) as total from/)
+    expect(t.count).toContain('= :nexus_filter_0')
+    expect(t.count).not.toContain('order by')
+    expect(t.all).toContain('order by')
+    expect(t.all).not.toContain('limit')
+  })
+
+  it('quotes column names, so a name cannot break out', () => {
+    const t = tableStatements(BASE, {}, { sorts: [{ column: 'x" desc; drop table things; --', direction: 'asc' }] })
+    expect(t.rows).toContain('nexus_rows."x"" desc; drop table things; --" asc')
+  })
+
+  it('keeps a trailing comment in the statement from swallowing the wrap', () => {
+    const t = tableStatements(`select 1 as a -- note`, {}, { page: { index: 0, size: 10 } })
+    expect(prepare(t.rows, t.values).sql).toBe('select * from (\nselect 1 as a -- note\n) as nexus_rows\nlimit 10 offset 0')
+  })
+
+  it('refuses a page statement that uses the reserved slot prefix', () => {
+    expect(() => tableStatements('select :nexus_x', { nexus_x: 1 }, {})).toThrow(StatementError)
+  })
+
+  it('refuses a bad page', () => {
+    expect(() => tableStatements(BASE, {}, { page: { index: -1, size: 10 } })).toThrow(StatementError)
+    expect(() => tableStatements(BASE, {}, { page: { index: 0, size: 1.5 } })).toThrow(StatementError)
+  })
+})
+
+describe('inlineValues', () => {
+  it('writes values as literals for reading', () => {
+    expect(
+      inlineValues(`select * from t where a = :a and b in (:bs) [[ and c = :c ]] and d = :d`, {
+        a: "it's",
+        bs: ['x', 2],
+        d: null,
+      }),
+    ).toBe(`select * from t where a = 'it''s' and b = any(array['x', 2])  and d = null`)
+  })
+})

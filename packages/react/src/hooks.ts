@@ -1,5 +1,7 @@
 import { useMutation, useQuery as useTanstackQuery } from '@tanstack/react-query'
-import type { SlotValues } from '@nexus/query'
+import { inlineValues, type SlotValues } from '@nexus/query'
+import type { InspectedQuery } from '@nexus/ui'
+import { useMemo } from 'react'
 
 import { useNexus, type QueryResult, type Row } from './provider'
 
@@ -15,6 +17,8 @@ export type UseQueryResult = {
   fetching: boolean
   error: string | null
   refetch: () => void
+  /** What the query inspector shows for this query. */
+  inspect: InspectedQuery
 }
 
 /**
@@ -25,7 +29,7 @@ export type UseQueryResult = {
 export function useQuery(
   statement: string,
   values: SlotValues = {},
-  { enabled = true }: { enabled?: boolean } = {},
+  { enabled = true, label }: { enabled?: boolean; label?: string } = {},
 ): UseQueryResult {
   const { query, queryClient } = useNexus()
   const result = useTanstackQuery<QueryResult>(
@@ -37,13 +41,29 @@ export function useQuery(
     },
     queryClient,
   )
+  const error = result.error ? errorText(result.error) : null
+  const rows = result.data?.rows
+  const sql = result.data?.sql
+  const inspect = useMemo<InspectedQuery>(
+    () => ({
+      label,
+      statement,
+      values: values as Record<string, unknown>,
+      runnable: tryInline(statement, values),
+      sql,
+      error,
+      rowCount: rows?.length,
+    }),
+    [label, statement, values, sql, error, rows],
+  )
   return {
-    rows: result.data?.rows ?? [],
+    rows: rows ?? [],
     columns: result.data?.columns ?? [],
     loading: result.isPending && enabled,
     fetching: result.isFetching,
-    error: result.error ? errorText(result.error) : null,
+    error,
     refetch: () => void result.refetch(),
+    inspect,
   }
 }
 
@@ -51,11 +71,13 @@ export type UseActionResult<Result> = {
   run: (args?: Record<string, unknown>) => Promise<Result>
   pending: boolean
   error: string | null
+  /** Forget the last error. */
+  reset: () => void
 }
 
 /**
  * A named action. On success every query on the page runs again, so what the
- * action changed shows without a reload.
+ * action changed shows without a reload; `run` resolves once they have.
  */
 export function useAction<Result = unknown>(name: string): UseActionResult<Result> {
   const { act, queryClient } = useNexus()
@@ -73,11 +95,20 @@ export function useAction<Result = unknown>(name: string): UseActionResult<Resul
     run: (args = {}) => mutation.mutateAsync(args),
     pending: mutation.isPending,
     error: mutation.error ? errorText(mutation.error) : null,
+    reset: mutation.reset,
   }
 }
 
-function errorText(error: unknown): string {
+export function errorText(error: unknown): string {
   const data = (error as { data?: unknown } | null)?.data
   if (typeof data === 'string' && data) return data
   return error instanceof Error ? error.message : String(error)
+}
+
+function tryInline(statement: string, values: SlotValues): string | undefined {
+  try {
+    return inlineValues(statement, values)
+  } catch {
+    return undefined
+  }
 }

@@ -1,0 +1,239 @@
+import {
+  StatementError,
+  tableStatements,
+  type Filter,
+  type SlotValues,
+  type Sort,
+  type TableStatements,
+} from '@nexus/query'
+import {
+  Card,
+  ExportButton,
+  FilterChip,
+  Pager,
+  SearchBox,
+  Table,
+  Tabs,
+  type Column,
+  type Option,
+} from '@nexus/ui'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+
+import { useQuery } from './hooks'
+import { Inspector } from './inspector'
+import { useNexus, type Row } from './provider'
+
+export type DataTableColumn<R extends Row = Row> = Column<R> & {
+  /** Values to filter this column by, as a chip in the toolbar. */
+  filter?: ReadonlyArray<string | Option>
+  /** The search box matches this column. */
+  searchable?: boolean
+}
+
+/** A named starting point: filters, sort and hidden columns. */
+export type TableView = {
+  key: string
+  label: ReactNode
+  filters?: ReadonlyArray<Filter>
+  sorts?: ReadonlyArray<Sort>
+  /** Column keys this view does not show. */
+  hidden?: ReadonlyArray<string>
+}
+
+export type DataTableProps<R extends Row = Row> = {
+  /** The page's statement. Search, filters, sort and paging wrap it; see `tableStatements`. */
+  statement: string
+  values?: SlotValues
+  columns: ReadonlyArray<DataTableColumn<R>>
+  /** The column whose value tells rows apart. */
+  rowKey: string
+  title?: ReactNode
+  description?: ReactNode
+  views?: ReadonlyArray<TableView>
+  /** Default: the first view. */
+  defaultView?: string
+  /** The sort before anyone clicks a header, when there are no views. */
+  sorts?: ReadonlyArray<Sort>
+  /** Rows per page. Default 100. */
+  pageSize?: number
+  /** Shows an Export button that downloads every row as this file. */
+  exportFilename?: string
+  onRowClick?: (row: R) => void
+  /** More controls in the header, before Export. */
+  actions?: ReactNode
+  /** Names the block for the app's inspector tabs (comments). */
+  id?: string
+  className?: string
+}
+
+const SEARCH_DELAY_MS = 250
+
+/**
+ * A table fed by a statement. Every search, filter, sort and page change
+ * builds a new statement (`tableStatements`) and runs it through the app's
+ * `query`; nothing is filtered or sorted in the browser.
+ */
+export function DataTable<R extends Row = Row>({
+  statement,
+  values = {},
+  columns,
+  rowKey,
+  title,
+  description,
+  views = [],
+  defaultView,
+  sorts: defaultSorts = [],
+  pageSize = 100,
+  exportFilename,
+  onRowClick,
+  actions,
+  id,
+  className,
+}: DataTableProps<R>) {
+  const { query } = useNexus()
+  const [viewKey, setViewKey] = useState(defaultView ?? views[0]?.key ?? '')
+  const view = views.find((v) => v.key === viewKey)
+  const [text, setText] = useState('')
+  const [term, setTerm] = useState('')
+  const [picked, setPicked] = useState<Record<string, Array<string>>>({})
+  const [sorts, setSorts] = useState<ReadonlyArray<Sort>>(view?.sorts ?? defaultSorts)
+  const [page, setPage] = useState(0)
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setTerm(text)
+      setPage(0)
+    }, SEARCH_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [text])
+
+  const searchColumns = useMemo(() => columns.filter((c) => c.searchable).map((c) => c.key), [columns])
+  const filters = useMemo<Array<Filter>>(
+    () => [
+      ...(view?.filters ?? []),
+      ...Object.entries(picked)
+        .filter(([, list]) => list.length > 0)
+        .map(([column, list]) => ({ column, op: 'in' as const, value: list })),
+    ],
+    [view, picked],
+  )
+
+  const valuesKey = JSON.stringify(values)
+  const built = useMemo<{ statements: TableStatements | null; error: string | null }>(() => {
+    try {
+      return {
+        statements: tableStatements(statement, values, {
+          search: { term, columns: searchColumns },
+          filters,
+          sorts: [...sorts],
+          page: { index: page, size: pageSize },
+        }),
+        error: null,
+      }
+    } catch (error) {
+      if (error instanceof StatementError) return { statements: null, error: error.message }
+      throw error
+    }
+    // `values` is compared by content.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [statement, valuesKey, term, searchColumns, filters, sorts, page, pageSize])
+
+  const enabled = built.statements !== null
+  const rows = useQuery(built.statements?.rows ?? '', built.statements?.values, { enabled, label: 'Rows' })
+  const count = useQuery(built.statements?.count ?? '', built.statements?.values, { enabled, label: 'Row count' })
+  const total = count.rows[0]?.total
+  const shown = columns.filter((c) => !view?.hidden?.includes(c.key))
+
+  const chooseView = (key: string) => {
+    const next = views.find((v) => v.key === key)
+    setViewKey(key)
+    setSorts(next?.sorts ?? defaultSorts)
+    setPage(0)
+  }
+
+  const exportRows = async () => {
+    if (!built.statements) return
+    const result = await query(built.statements.all, built.statements.values)
+    download(exportFilename ?? 'export.csv', toCsv(shown, result.rows))
+  }
+
+  const filterable = shown.filter((c) => c.filter && c.filter.length > 0)
+
+  return (
+    <Card
+      className={className}
+      title={title}
+      description={description}
+      action={
+        <>
+          {actions}
+          {exportFilename && <ExportButton onExport={exportRows} />}
+          <Inspector id={id} queries={[rows.inspect, count.inspect]} />
+        </>
+      }
+    >
+      <div data-block="data-table" className="space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {views.length > 1 && (
+            <Tabs tabs={views.map((v) => ({ key: v.key, label: v.label }))} value={viewKey} onValueChange={chooseView} />
+          )}
+          {searchColumns.length > 0 && <SearchBox value={text} onValueChange={setText} />}
+          {filterable.map((column) => (
+            <FilterChip
+              key={column.key}
+              label={column.label}
+              options={column.filter!.map((o) => (typeof o === 'string' ? { value: o, label: o } : o))}
+              selected={picked[column.key] ?? []}
+              onSelectedChange={(list) => {
+                setPicked((prev) => ({ ...prev, [column.key]: list }))
+                setPage(0)
+              }}
+            />
+          ))}
+        </div>
+        <Table
+          columns={shown}
+          rows={rows.rows as Array<R>}
+          rowKey={rowKey}
+          sorts={sorts}
+          onSortChange={(next) => {
+            setSorts(next)
+            setPage(0)
+          }}
+          onRowClick={onRowClick}
+          loading={rows.loading}
+          fetching={rows.fetching}
+          error={built.error ?? rows.error}
+        />
+        <div className="flex justify-end">
+          <Pager
+            page={page}
+            pageSize={pageSize}
+            total={typeof total === 'number' ? total : total == null ? null : Number(total)}
+            onPageChange={setPage}
+          />
+        </div>
+      </div>
+    </Card>
+  )
+}
+
+function toCsv(columns: ReadonlyArray<Column<never>>, rows: ReadonlyArray<Row>): string {
+  const escape = (value: unknown) => {
+    if (value === null || value === undefined) return ''
+    const text = typeof value === 'object' ? JSON.stringify(value) : String(value)
+    return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+  }
+  const header = columns.map((c) => escape(typeof c.label === 'string' ? c.label : c.key))
+  const lines = rows.map((row) => columns.map((c) => escape(row[c.key])).join(','))
+  return [header.join(','), ...lines].join('\n')
+}
+
+function download(filename: string, text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  link.click()
+  URL.revokeObjectURL(url)
+}

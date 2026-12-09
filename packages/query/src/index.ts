@@ -3,8 +3,14 @@
  * the statement the warehouse runs. Pure TypeScript: no Convex, no database
  * driver, no Node APIs, so a server function, a test or a browser can import
  * it. The app runs the result through its own warehouse function.
+ *
+ * - `prepare` resolves slots and optional clauses into bound parameters.
+ * - `tableStatements` wraps a statement for one view of a table: search,
+ *   filters, sort, page, count and export.
+ * - `inlineValues` writes values into a statement for reading only.
  */
 export {
+  inlineValues,
   isEmptyValue,
   parseStatement,
   prepare,
@@ -14,3 +20,13 @@ export {
   type SlotValue,
   type SlotValues,
 } from './statement'
+export {
+  RESERVED_SLOT_PREFIX,
+  tableStatements,
+  type Filter,
+  type FilterOp,
+  type Sort,
+  type SortDirection,
+  type TableRequest,
+  type TableStatements,
+} from './table'

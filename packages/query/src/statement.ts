@@ -216,6 +216,28 @@ export function prepare(
   statement: string,
   values: SlotValues = {},
 ): PreparedStatement {
+  const parameters: Record<string, SlotValue> = {}
+  const sql = render(statement, values, (name, value) => {
+    parameters[name] = value
+    return `@${name}`
+  })
+  return { sql, parameters }
+}
+
+/**
+ * The same statement with each value written into it as a SQL literal, for
+ * reading and for pasting into a SQL console. Never run this: what runs is
+ * `prepare`'s statement, with the values bound.
+ */
+export function inlineValues(statement: string, values: SlotValues = {}): string {
+  return render(statement, values, (_name, value) => literal(value))
+}
+
+function render(
+  statement: string,
+  values: SlotValues,
+  emit: (name: string, value: SlotValue) => string,
+): string {
   const kept: Array<Part> = []
   for (const part of parseStatement(statement)) {
     if (part.kind !== 'optional') {
@@ -228,7 +250,6 @@ export function prepare(
     if (!empty) kept.push(...part.parts)
   }
 
-  const parameters: Record<string, SlotValue> = {}
   let sql = ''
   let skipClose = false
   for (let k = 0; k < kept.length; k++) {
@@ -243,7 +264,6 @@ export function prepare(
     const raw = values[name]
     if (raw === undefined) throw new StatementError(`No value for :${name}`)
     const value = checkValue(name, raw)
-    parameters[name] = value
 
     const after = kept[k + 1]
     const inList =
@@ -254,11 +274,19 @@ export function prepare(
     if (inList) {
       const negated = Boolean(IN_BEFORE.exec(sql)?.[1])
       sql = sql.replace(IN_BEFORE, '')
-      sql += negated ? `<> all(@${name})` : `= any(@${name})`
+      sql += negated ? `<> all(${emit(name, value)})` : `= any(${emit(name, value)})`
       skipClose = true
     } else {
-      sql += `@${name}`
+      sql += emit(name, value)
     }
   }
-  return { sql: sql.trim(), parameters }
+  return sql.trim()
+}
+
+function literal(value: SlotValue): string {
+  if (value === null) return 'null'
+  if (typeof value === 'string') return `'${value.replace(/'/g, "''")}'`
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value)
+  if (value.length === 0) return "'{}'"
+  return `array[${value.map((item) => literal(item)).join(', ')}]`
 }

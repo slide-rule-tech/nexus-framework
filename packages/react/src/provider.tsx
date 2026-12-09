@@ -1,5 +1,6 @@
 import { QueryClient } from '@tanstack/react-query'
 import type { SlotValues } from '@nexus/query'
+import type { Tab } from '@nexus/ui'
 import { createContext, useContext, useState, type ReactNode } from 'react'
 
 /** One row as the warehouse returns it: column name to raw value. */
@@ -9,6 +10,8 @@ export type QueryResult = {
   rows: Array<Row>
   /** Result columns in SELECT order, present even when there are no rows. */
   columns: Array<string>
+  /** What the server sent to the database, if it says: shown by the query inspector. */
+  sql?: string
 }
 
 /**
@@ -22,7 +25,17 @@ export type NexusBackend = {
   act?: (name: string, args: Record<string, unknown>) => Promise<unknown>
 }
 
-type NexusContextValue = NexusBackend & { queryClient: QueryClient }
+/**
+ * Tabs an app adds to every block's query inspector, given the block's `id`
+ * (comments on the block, say). `button` names a tab that also gets its own
+ * button beside the code button.
+ */
+export type InspectorTabs = (id: string) => { tabs: Array<Tab>; button?: string } | null
+
+type NexusContextValue = NexusBackend & {
+  queryClient: QueryClient
+  inspectorTabs?: InspectorTabs
+}
 
 const NexusContext = createContext<NexusContextValue | null>(null)
 
@@ -33,10 +46,11 @@ export type NexusProviderProps = NexusBackend & {
    * `QueryClientProvider`.
    */
   queryClient?: QueryClient
+  inspectorTabs?: InspectorTabs
   children: ReactNode
 }
 
-export function NexusProvider({ query, act, queryClient, children }: NexusProviderProps) {
+export function NexusProvider({ query, act, queryClient, inspectorTabs, children }: NexusProviderProps) {
   const [ownClient] = useState(
     () =>
       queryClient ??
@@ -47,7 +61,7 @@ export function NexusProvider({ query, act, queryClient, children }: NexusProvid
       }),
   )
   return (
-    <NexusContext.Provider value={{ query, act, queryClient: queryClient ?? ownClient }}>
+    <NexusContext.Provider value={{ query, act, inspectorTabs, queryClient: queryClient ?? ownClient }}>
       {children}
     </NexusContext.Provider>
   )
