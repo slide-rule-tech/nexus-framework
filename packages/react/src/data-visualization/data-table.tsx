@@ -19,9 +19,9 @@ import {
 } from '@nexus/ui'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 
-import { useQuery } from '../hooks'
+import { useQuery } from '../hooks/hooks'
 import { Inspector } from '../overlays/inspector'
-import { useNexus, type Row } from '../provider'
+import { useNexus, type Row } from '../hooks/provider'
 
 export type DataTableColumn<R extends Row = Row> = Column<R> & {
   /** Values to filter this column by, as a chip in the toolbar. */

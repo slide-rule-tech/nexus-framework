@@ -74,7 +74,10 @@ Inside `ui` and `react` the blocks sit in the same four folders:
 `data-visualization/` (figures, tables, charts), `controls/` (buttons,
 fields, pickers, tabs, search, filters, paging, export, date ranges),
 `overlays/` (sheets, popovers, the query inspector) and `layout/` (the page,
-cards). A page imports from the package, never from a folder.
+cards). `react` also has `hooks/`: `NexusProvider`, `useQuery` and
+`useAction`, the stud between the rendering blocks and the backend; its
+blocks reach the server only through them. A page imports from the package,
+never from a folder.
 
 Deploying: [`infra/deploy/README.md`](infra/deploy/README.md).
 

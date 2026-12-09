@@ -1,8 +1,13 @@
 /**
  * @nexus/react — the blocks that talk to a backend. `NexusProvider` takes the
  * app's two functions (`query`, `act`); `useQuery` and `useAction` are what a
- * page or a block calls. They sit at the root; the blocks are in the same
- * folders as `@nexus/ui`'s:
+ * page or a block calls.
+ * - `hooks/`: the stud between the rendering blocks and the backend —
+ *   `NexusProvider` (where the app plugs in `query`, `act` and the live-sync
+ *   `version`), `useQuery` and `useAction`. Everything below reaches the
+ *   server only through these.
+ *
+ * The blocks are wired versions of `@nexus/ui`'s, in the same folders:
  * - `data-visualization/`: `Metric` (a `Stat` fed by a statement) and
  *   `DataTable` (a table fed by a statement).
  * - `controls/`: `ActionInput` and `ActionSelect`, fields that save through
@@ -17,7 +22,7 @@ export {
   type NexusProviderProps,
   type QueryResult,
   type Row,
-} from './provider'
+} from './hooks/provider'
 export {
   errorText,
   NEXUS_QUERY_KEY,
@@ -25,7 +30,7 @@ export {
   useQuery,
   type UseActionResult,
   type UseQueryResult,
-} from './hooks'
+} from './hooks/hooks'
 
 // Data visualization
 export { DataTable, type DataTableColumn, type DataTableProps, type TableView } from './data-visualization/data-table'

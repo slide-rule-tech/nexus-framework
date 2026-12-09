@@ -1,7 +1,7 @@
 import type { SlotValues } from '@nexus/query'
 import { Stat, type StatProps } from '@nexus/ui'
 
-import { useQuery } from '../hooks'
+import { useQuery } from '../hooks/hooks'
 import { Inspector } from '../overlays/inspector'
 
 export type MetricProps = Omit<StatProps, 'value' | 'loading' | 'error'> & {
