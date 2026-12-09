@@ -81,8 +81,13 @@ export type UseActionResult<Result> = {
 /**
  * A named action. On success every query on the page runs again, so what the
  * action changed shows without a reload; `run` resolves once they have.
+ * `refresh: false` is for an action that changes nothing a page reads (an
+ * upload URL, a model reading a photo): it skips the re-run.
  */
-export function useAction<Result = unknown>(name: string): UseActionResult<Result> {
+export function useAction<Result = unknown>(
+  name: string,
+  { refresh = true }: { refresh?: boolean } = {},
+): UseActionResult<Result> {
   const { act, queryClient } = useNexus()
   const mutation = useMutation<Result, Error, Record<string, unknown>>(
     {
@@ -90,7 +95,7 @@ export function useAction<Result = unknown>(name: string): UseActionResult<Resul
         if (!act) throw new Error(`No act() on <NexusProvider>, so "${name}" cannot run`)
         return (await act(name, args)) as Result
       },
-      onSuccess: () => queryClient.invalidateQueries({ queryKey: [NEXUS_QUERY_KEY] }),
+      onSuccess: () => (refresh ? queryClient.invalidateQueries({ queryKey: [NEXUS_QUERY_KEY] }) : undefined),
     },
     queryClient,
   )
