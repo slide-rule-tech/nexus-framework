@@ -18,7 +18,7 @@ import {
   type Column,
   type Option,
 } from '@nexus/ui'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import { useQuery } from '../hooks/hooks'
 import { Inspector } from '../overlays/inspector'
@@ -108,13 +108,24 @@ export type TableState = {
  * these, with the search, to its action.
  */
 export function tableFilters(views: ReadonlyArray<TableView>, state: TableState): Array<Filter> {
-  const view = views.find((v) => v.key === state.view)
   return [
-    ...(view?.filters ?? []),
-    ...Object.entries(state.picked)
-      .filter(([, list]) => list.length > 0)
-      .map(([column, list]) => ({ column, op: 'in' as const, value: [...list] })),
+    ...(viewOf(views, state.view)?.filters ?? []),
+    ...Object.entries(pickedLists(state.picked)).map(([column, list]) => ({ column, op: 'in' as const, value: list })),
   ]
+}
+
+/** The view by key; an unknown key (an old link) is the first view, never no view. */
+function viewOf(views: ReadonlyArray<TableView>, key: string): TableView | undefined {
+  return views.find((v) => v.key === key) ?? views[0]
+}
+
+/** Picks that are lists of text with something in them: a hand-edited link can hold anything. */
+function pickedLists(picked: TableState['picked']): Record<string, Array<string>> {
+  const out: Record<string, Array<string>> = {}
+  for (const [column, list] of Object.entries(picked ?? {})) {
+    if (Array.isArray(list) && list.length > 0) out[column] = list.map(String)
+  }
+  return out
 }
 
 /** An export stops here (a server returns a bounded result). */
@@ -155,25 +166,38 @@ export function DataTable<R extends Row = Row>({
     picked: {},
   }))
   const state = controlled ?? own
+  // The latest state and callback, for the search timer: a pick made while
+  // it waits must not be undone by the state it saw when it started.
+  const latest = useRef({ state, onStateChange, controlled })
+  latest.current = { state, onStateChange, controlled }
   const setState = (patch: Partial<TableState>) => {
-    const next = { ...state, ...patch }
-    if (!controlled) setOwn(next)
-    onStateChange?.(next)
+    const current = latest.current
+    const next = { ...current.state, ...patch }
+    if (!current.controlled) setOwn(next)
+    current.onStateChange?.(next)
   }
   const viewKey = state.view
   const term = state.search
-  const picked = state.picked
-  const view = views.find((v) => v.key === viewKey)
+  const picked = useMemo(() => pickedLists(state.picked), [state.picked])
+  const view = viewOf(views, viewKey)
   // The box shows what is typed; the search runs on it after a pause.
   const [text, setText] = useState(term)
   const [sorts, setSorts] = useState<ReadonlyArray<Sort>>(view?.sorts ?? defaultSorts)
   const [page, setPage] = useState(0)
 
-  // A search set from outside (a link, a reset) shows in the box.
-  useEffect(() => setText(term), [term])
+  // A search set from outside (a link, a reset) shows in the box. The term
+  // this table just wrote is not "from outside": syncing it back would drop
+  // a key typed since.
+  const sent = useRef(term)
+  useEffect(() => {
+    if (term === sent.current) return
+    sent.current = term
+    setText(term)
+  }, [term])
   useEffect(() => {
     if (text === term) return
     const timer = setTimeout(() => {
+      sent.current = text
       setState({ search: text })
       setPage(0)
     }, SEARCH_DELAY_MS)
@@ -197,6 +221,13 @@ export function DataTable<R extends Row = Row>({
   )
 
   const valuesKey = JSON.stringify(values)
+  // New values (another window, another pick) are another set of rows: back
+  // to the first page.
+  const [pagedFor, setPagedFor] = useState(valuesKey)
+  if (pagedFor !== valuesKey) {
+    setPagedFor(valuesKey)
+    setPage(0)
+  }
   const built = useMemo<{ statements: TableStatements | null; error: string | null }>(() => {
     try {
       return {
@@ -222,6 +253,14 @@ export function DataTable<R extends Row = Row>({
   const rows = useQuery(built.statements?.rows ?? '', built.statements?.values, { enabled, label: 'Rows' })
   const count = useQuery(built.statements?.count ?? '', built.statements?.values, { enabled, label: 'Row count' })
   const total = count.rows[0]?.total
+  // A write can shrink the set under the current page (sign off the last
+  // rows of a worklist): step back to the last page that has rows.
+  const totalRows = typeof total === 'number' ? total : total == null ? null : Number(total)
+  useEffect(() => {
+    if (totalRows === null || count.fetching || page === 0) return
+    const last = Math.max(0, Math.ceil(totalRows / pageSize) - 1)
+    if (page > last) setPage(last)
+  }, [totalRows, count.fetching, page, pageSize])
   // In this view: `hidden` columns are left out of the table but keep their
   // chips and their place in the export; a view's own hidden ones go entirely.
   const inView = columns.filter((c) => !view?.hidden?.includes(c.key))

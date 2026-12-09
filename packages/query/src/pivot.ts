@@ -168,6 +168,8 @@ export function periodSpine({ from, to, grain, through, weekStartsOn = 1 }: Pivo
     throw new StatementError(`Unknown pivot grain ${String(grain)}`)
   }
   const last = through !== undefined && through < to ? through : to
+  // A window that has not started by `through` has no periods yet.
+  if (last < from) return []
   const end = addDays(last, 1)
   const periods: Array<PivotPeriod> = []
   let key = bucketStart(from, grain, weekStartsOn)

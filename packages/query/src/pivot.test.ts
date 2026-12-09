@@ -11,6 +11,10 @@ where o.ordered_on between :from and :to
 const WINDOW = { from: '2026-01-01', to: '2026-03-31' }
 
 describe('periodSpine', () => {
+  it('has no periods for a window that starts after "through"', () => {
+    expect(periodSpine({ from: '2026-03-01', to: '2026-03-31', grain: 'month', through: '2026-02-20' })).toEqual([])
+  })
+
   it('buckets by month, clipping the first and last period to the window', () => {
     expect(periodSpine({ from: '2026-01-15', to: '2026-03-10', grain: 'month' })).toEqual([
       { key: '2026-01-01', start: '2026-01-15', end: '2026-02-01' },
@@ -54,6 +58,16 @@ describe('periodSpine', () => {
 })
 
 describe('pivotStatement', () => {
+  it('prepares with an empty date axis (a window not started yet)', () => {
+    const p = pivotStatement(ORDERS, { ...WINDOW }, {
+      rows: { column: 'region' },
+      columns: { column: 'ordered_on', type: 'date' },
+      measure: { column: 'amount' },
+      dates: { ...WINDOW, grain: 'month', through: '2000-01-01' },
+    })
+    expect(() => prepare(p.statement, p.values)).not.toThrow()
+  })
+
   it('wraps the page statement, keeps its slots and optional clauses, and binds what it adds', () => {
     const p = pivotStatement(ORDERS, { ...WINDOW, regions: ['north'] }, {
       rows: { column: 'region' },

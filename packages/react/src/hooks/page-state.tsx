@@ -1,5 +1,5 @@
-import type { DateRange } from '@nexus/ui'
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { isDay, type DateRange } from '@nexus/ui'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
 /**
  * Page state that lives in the URL, so a link opens the page as it was left:
@@ -105,16 +105,19 @@ export function usePageState<T extends Record<string, unknown>>(
     // `decode` is the adapter's and stable in practice.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [raw, defaults])
+  // Patches apply to the newest state, even from a callback made renders ago.
+  const latest = useRef(state)
+  latest.current = state
   const setState = useCallback(
     (patch: Partial<T>) => {
-      const next: Record<string, unknown> = { ...state, ...patch }
+      const next: Record<string, unknown> = { ...latest.current, ...patch }
       const diff: Record<string, unknown> = {}
       for (const key of Object.keys(defaults)) {
         if (JSON.stringify(next[key]) !== JSON.stringify(defaults[key])) diff[key] = next[key]
       }
       url.setParams({ [param]: Object.keys(diff).length === 0 ? undefined : encode(diff) })
     },
-    [state, defaults, url, param, encode],
+    [defaults, url, param, encode],
   )
   return [state, setState]
 }
@@ -125,8 +128,6 @@ function sameKind(value: unknown, reference: unknown): boolean {
   if (typeof reference === 'object') return typeof value === 'object' && value !== null && !Array.isArray(value)
   return typeof value === typeof reference
 }
-
-const DATE = /^\d{4}-\d{2}-\d{2}$/
 
 /**
  * A date range kept in two URL params (`rangeFrom`, `rangeTo`). Either
@@ -140,7 +141,8 @@ export function useDateRangeState(
   const url = useUrlState()
   const from = url.params[fromParam]
   const to = url.params[toParam]
-  const valid = Boolean(from && to && DATE.test(from) && DATE.test(to) && from <= to)
+  // A real calendar day each (not 2026-13-01 or Feb 30), in order.
+  const valid = Boolean(from && to && isDay(from) && isDay(to) && from <= to)
   const range = useMemo<DateRange>(
     () => (valid ? { from: from!, to: to! } : defaults),
     // `defaults` by content: callers compute it each render.
