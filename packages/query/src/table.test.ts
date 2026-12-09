@@ -158,3 +158,23 @@ describe('distinctStatement', () => {
     expect(() => distinctStatement('select 1', 'c', 0)).toThrow()
   })
 })
+
+describe('search clause', () => {
+  it("uses the page's own predicate, with the trimmed term bound to :nexus_term", () => {
+    const t = tableStatements('select * from orders', {}, {
+      search: { term: '  $12.50 ', columns: ['customer'], clause: 'strpos(lower(customer), lower(:nexus_term)) > 0' },
+    })
+    expect(t.count).toContain('(strpos(lower(customer), lower(:nexus_term)) > 0)')
+    expect(t.count).not.toContain('ilike')
+    expect(t.values.nexus_term).toBe('$12.50')
+    const p = prepare(t.count, t.values)
+    expect(p.parameters.nexus_term).toBe('$12.50')
+    expect(p.sql).not.toContain('12.50')
+  })
+
+  it('drops the clause for a blank term', () => {
+    const t = tableStatements('select * from orders', {}, { search: { term: '  ', clause: 'x = :nexus_term' } })
+    expect(t.count).not.toContain('nexus_term')
+    expect(t.values.nexus_term).toBeUndefined()
+  })
+})

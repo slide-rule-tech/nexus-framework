@@ -40,7 +40,17 @@ export type Filter = { column: string; op: FilterOp; value?: SlotValue }
 
 export type TableRequest = {
   /** A term matched, case-insensitively, anywhere in any of `columns`. */
-  search?: { term: string; columns: ReadonlyArray<string> }
+  search?: {
+    term: string
+    columns?: ReadonlyArray<string>
+    /**
+     * The page's own match instead of `columns`: a predicate over the rows'
+     * columns (bare names), where `:nexus_term` is the trimmed term. For a
+     * search that must equal another (the predicate a bulk action writes
+     * with), or that reads a column in a way `ilike` cannot (an amount).
+     */
+    clause?: string
+  }
   /** All must hold. */
   filters?: ReadonlyArray<Filter>
   /** First sort first. */
@@ -77,7 +87,11 @@ export function tableStatements(
 
   const term = request.search?.term.trim() ?? ''
   const searchColumns = request.search?.columns ?? []
-  if (term && searchColumns.length > 0) {
+  const searchClause = request.search?.clause?.trim()
+  if (term && searchClause) {
+    generated.nexus_term = term
+    where.push(`(${searchClause})`)
+  } else if (term && searchColumns.length > 0) {
     generated.nexus_search = `%${escapeLike(term)}%`
     where.push(
       `(${searchColumns.map((c) => `cast(${column(c)} as text) ilike :nexus_search`).join(' or ')})`,
@@ -180,25 +194,37 @@ export function distinctStatement(statement: string, name: string, limit = 200):
   return `select distinct cast(${col} as text) as value from (\n${baseOf(statement)}\n) as ${ALIAS}\nwhere ${col} is not null\norder by 1\nlimit ${limit}`
 }
 
-/** The statement to wrap: leading blank lines and a trailing `;` go, indentation stays. */
-function baseOf(statement: string): string {
+/**
+ * The statement to wrap: leading blank lines and a trailing `;` go,
+ * indentation stays. Throws when it uses a reserved (`nexus_`) slot. Shared
+ * with the pivot statement.
+ */
+export function baseOf(statement: string): string {
   const clash = slotsOf(statement).find((name) => name.startsWith(RESERVED_SLOT_PREFIX))
   if (clash) {
     throw new StatementError(
-      `:${clash} starts with "${RESERVED_SLOT_PREFIX}", which table statements keep for their own slots`,
+      `:${clash} starts with "${RESERVED_SLOT_PREFIX}", which generated statements keep for their own slots`,
     )
   }
   return statement.replace(/^\s*\n/, '').replace(/;?\s*$/, '')
 }
 
-/**
- * A result column on the wrapped statement. A plain lower-case name is
- * written bare (after the alias even a keyword is a column name, so
- * `nexus_rows.order` is fine); anything else is a quoted identifier.
- */
+/** A result column on the wrapped statement. */
 function column(name: string): string {
-  if (!name || name.length > 128) throw new StatementError(`"${name}" is not a column name`)
-  return /^[a-z_][a-z0-9_]*$/.test(name) ? `${ALIAS}.${name}` : `${ALIAS}."${name.replace(/"/g, '""')}"`
+  return qualifiedColumn(ALIAS, name)
+}
+
+/**
+ * A column of the relation `alias`, checked. A plain lower-case name is
+ * written bare (after the alias even a keyword is a column name, so
+ * `nexus_rows.order` is fine); anything else is a quoted identifier. Shared
+ * with the pivot statement.
+ */
+export function qualifiedColumn(alias: string, name: string): string {
+  if (typeof name !== 'string' || !name || name.length > 128) {
+    throw new StatementError(`"${String(name)}" is not a column name`)
+  }
+  return /^[a-z_][a-z0-9_]*$/.test(name) ? `${alias}.${name}` : `${alias}."${name.replace(/"/g, '""')}"`
 }
 
 /** `%` and `_` match literally inside the term; `\` is Postgres's default LIKE escape. */

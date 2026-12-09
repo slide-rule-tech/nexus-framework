@@ -145,10 +145,12 @@ export function Pager({ page, pageSize, total, onPageChange }: PagerProps) {
 export type ExportButtonProps = {
   onExport: () => Promise<void>
   label?: string
+  /** What the button downloads, on hover. Default: every row as CSV. */
+  title?: string
 }
 
 /** Runs `onExport` and shows that it is working. */
-export function ExportButton({ onExport, label = 'Export' }: ExportButtonProps) {
+export function ExportButton({ onExport, label = 'Export', title = 'Download every row as CSV' }: ExportButtonProps) {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   return (
@@ -156,7 +158,7 @@ export function ExportButton({ onExport, label = 'Export' }: ExportButtonProps) 
       variant="outline"
       size="sm"
       disabled={pending}
-      title={error ? `Export failed: ${error}` : 'Download every row as CSV'}
+      title={error ? `Export failed: ${error}` : title}
       className={cn(error && 'border-destructive text-destructive')}
       onClick={async () => {
         setPending(true)
