@@ -16,6 +16,9 @@ changing quickly. Expect breaking changes, and pin a commit.
 | [`packages/ingestion`](packages/ingestion) | Convex component for pipeline state (pipelines, cursors, runs, errors), plus the sync engine, a Nango client, source handlers (Gmail, Google Workspace, Google Sheets, Notion, Tiller) and an append-only Postgres landing-table writer. |
 | [`packages/warehouse`](packages/warehouse) | Postgres warehouse adapter: read-only queries, table and view management, transactional app-table writes. Plain TypeScript. |
 | [`packages/org-mcp`](packages/org-mcp) | An app's MCP server: seven fixed tools (guide, read, edit, draft, write, feedback, query_warehouse), every action behind them as a capability in one of four permission classes, plus the OAuth discovery helpers for Better Auth's `mcp` plugin. |
+| [`packages/query`](packages/query) | The query engine for pages: a fixed statement with named slots (`:from`) and optional clauses (`[[ and c in (:cs) ]]`), prepared into bound parameters for the warehouse (`prepare`); a statement wrapped for one view of a table, with search, filters, sort, page, count and export, everything typed or picked bound as a slot (`tableStatements`). Plain TypeScript, no Convex, no driver. |
+| [`packages/ui`](packages/ui) | Rendering blocks for pages: `Page`, `Card`, `Stat`, `Table`, `SearchBox`, `FilterChip`, `Pager`, `ExportButton`, `Tabs`, `Sheet`, `Combobox`, `Button`, `Input`, `SaveStatus`, `QueryInspector`, and value formatting. Each draws what it is given and fetches nothing. React and Tailwind against the app's theme tokens; every block's root carries `data-block="<name>"`. |
+| [`packages/react`](packages/react) | The blocks that talk to a backend: `NexusProvider` takes the app's `query(statement, values)` and `act(name, args)` (and optional inspector tabs, such as comments); `useQuery`, `useAction`, `Metric`, `DataTable`, `ActionInput`, `ActionSelect` and `Inspector` run on them. A successful action re-runs the page's queries. |
 | [`infra/deploy`](infra/deploy) | One deployment as one Docker Compose project: Postgres, self-hosted Convex, the frontend server, dbt. Scripts for setup, backup, restore, health checks and scheduled jobs. |
 | [`tools`](tools) | `bq_to_pg.py` (BigQuery into Postgres, for migrating) and `pg_to_bq.py` (Postgres into BigQuery, for off-box backups). |
 
@@ -55,6 +58,27 @@ components hold state and plain functions only; the Node parts (the Postgres
 driver, Nango calls) are libraries the app calls from its own `'use node'`
 files. Each package's README says what the app has to provide.
 
+The page packages (`ui`, `react`, `query`) are consumed as TypeScript source.
+The app serves `query` from one of its own functions that runs
+`@nexus/query`'s `prepare` and then its warehouse read (returning the
+prepared `sql` and a `warehouse` description beside the rows lets the query
+inspector show them), serves `act` by mapping names to its own functions, and
+lets Tailwind scan the blocks, which sit outside its `src/`:
+
+```css
+@source '../../../framework/packages/ui/src';
+@source '../../../framework/packages/react/src';
+```
+
+Inside `ui` and `react` the blocks sit in the same four folders:
+`data-visualization/` (figures, tables, charts), `controls/` (buttons,
+fields, pickers, tabs, search, filters, paging, export, date ranges),
+`overlays/` (sheets, popovers, the query inspector) and `layout/` (the page,
+cards). `react` also has `hooks/`: `NexusProvider`, `useQuery` and
+`useAction`, the stud between the rendering blocks and the backend; its
+blocks reach the server only through them. A page imports from the package,
+never from a folder.
+
 Deploying: [`infra/deploy/README.md`](infra/deploy/README.md).
 
 ## Development
@@ -62,7 +86,16 @@ Deploying: [`infra/deploy/README.md`](infra/deploy/README.md).
 ```bash
 npm install
 npm run typecheck
+npm test            # vitest: the query engine's tests
 ```
+
+Inside an app's checkout (`framework/` as a submodule), do not run
+`npm install` here: a `framework/node_modules` would give the app a second
+copy of React. Typecheck with the app's root install instead
+(`../node_modules/.bin/tsc -p tsconfig.json --noEmit`) and run the tests with
+`npx vitest run`. Refresh this repo's lock with
+`npm install --package-lock-only --ignore-scripts`, then delete the
+`framework/node_modules` it leaves (caches only).
 
 ## License
 

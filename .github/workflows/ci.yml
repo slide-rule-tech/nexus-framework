@@ -16,6 +16,7 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
+      - run: npm test
       - name: shell scripts parse
         run: for f in infra/deploy/*.sh infra/deploy/dc infra/deploy/convex; do bash -n "$f"; done
       - name: python tools compile

@@ -1,7 +1,7 @@
 {
   "name": "nexus-framework",
   "private": true,
-  "description": "Building blocks for a single-tenant Nexus app: Convex components and libraries for integrations, ingestion and a Postgres warehouse, plus Docker deploy tooling.",
+  "description": "Building blocks for a single-tenant Nexus app: Convex components and libraries for integrations, ingestion and a Postgres warehouse, React blocks and a query engine for its pages, plus Docker deploy tooling.",
   "license": "Apache-2.0",
   "workspaces": [
     "packages/*"
@@ -10,12 +10,18 @@
     "node": ">=22"
   },
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
   },
   "devDependencies": {
+    "@tanstack/react-query": "^5.108.4",
     "@types/node": "^24.0.0",
+    "@types/react": "^19.1.8",
+    "@types/react-syntax-highlighter": "^15.5.13",
     "convex": "^1.51.1",
+    "convex-mcp-gateway": "0.7.0",
+    "react": "^19.1.0",
     "typescript": "^5.8.3",
-    "convex-mcp-gateway": "0.7.0"
+    "vitest": "^5.1.2"
   }
 }

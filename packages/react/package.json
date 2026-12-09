@@ -1,0 +1,20 @@
+{
+  "name": "@nexus/react",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The Nexus blocks that talk to a backend: NexusProvider (the app's query and act functions), useQuery, useAction, and blocks fed by statements.",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@nexus/query": "*",
+    "@nexus/ui": "*"
+  },
+  "peerDependencies": {
+    "@tanstack/react-query": "^5.0.0",
+    "react": "^19.0.0"
+  }
+}
