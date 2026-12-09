@@ -26,6 +26,15 @@ export {
 } from './format'
 
 // Data visualization
+export { Badge, type BadgeProps } from './data-visualization/badge'
+export {
+  PivotGrid,
+  periodLabel,
+  type PivotGridCell,
+  type PivotGridData,
+  type PivotGridProps,
+  type PivotGridSort,
+} from './data-visualization/pivot-grid'
 export { Stat, type StatProps } from './data-visualization/stat'
 export { Table, type Column, type TableProps, type TableRow, type TableSort } from './data-visualization/table'
 export { BarChart, type BarChartProps } from './data-visualization/charts/bar-chart'
@@ -59,6 +68,14 @@ export {
 
 // Controls
 export { Button, type ButtonProps } from './controls/button'
+export { Checkbox, type CheckboxProps } from './controls/checkbox'
+export {
+  DateRangePicker,
+  defaultDateRangePresets,
+  type DateRangePickerProps,
+  type DateRangePreset,
+} from './controls/date-range-picker'
+export { addDays, addMonths, formatDate, formatRange, isDay, today, type DateRange } from './controls/dates'
 export { Combobox, type ComboboxProps, type Option } from './controls/combobox'
 export { Input } from './controls/input'
 export { SaveStatus, type SaveStatusProps } from './controls/save-status'
@@ -73,8 +90,10 @@ export {
   type SearchBoxProps,
 } from './controls/table-controls'
 export { Tabs, type Tab, type TabsProps } from './controls/tabs'
+export { Textarea } from './controls/textarea'
 
 // Overlays
+export { Dialog, type DialogProps } from './overlays/dialog'
 export { Popover, type PopoverProps } from './overlays/popover'
 export {
   dedent,
@@ -84,6 +103,7 @@ export {
   type WarehouseInfo,
 } from './overlays/query-inspector'
 export { Sheet, type SheetProps } from './overlays/sheet'
+export { Tooltip, type TooltipProps } from './overlays/tooltip'
 export { classifyTable, extractTables, tableCategoryStyles, type TableCategory } from './overlays/sql-tables'
 
 // Layout

@@ -4,7 +4,9 @@
  * page or a block calls.
  * - `hooks/`: the stud between the rendering blocks and the backend —
  *   `NexusProvider` (where the app plugs in `query`, `act` and the live-sync
- *   `version`), `useQuery` and `useAction`. Everything below reaches the
+ *   `version`), `useQuery`, `useAction` and `useActionQuery`; and the page
+ *   state kept in the URL (`usePageState`, `useDateRangeState`, with
+ *   `UrlStateProvider` for an app's router). Everything below reaches the
  *   server only through these.
  *
  * The blocks are wired versions of `@nexus/ui`'s, in the same folders:
@@ -28,15 +30,39 @@ export {
   errorText,
   NEXUS_QUERY_KEY,
   useAction,
+  useActionQuery,
   useQuery,
+  type UseActionQueryResult,
   type UseActionResult,
   type UseQueryResult,
 } from './hooks/hooks'
+export {
+  UrlStateProvider,
+  useDateRangeState,
+  usePageState,
+  useUrlState,
+  type UrlState,
+} from './hooks/page-state'
 
 // Data visualization
 export { Chart, type ChartProps } from './data-visualization/chart'
-export { DataTable, type DataTableColumn, type DataTableProps, type TableView } from './data-visualization/data-table'
+export {
+  DataTable,
+  tableFilters,
+  type DataTableColumn,
+  type DataTableProps,
+  type TableState,
+  type TableView,
+} from './data-visualization/data-table'
 export { Metric, type MetricProps } from './data-visualization/metric'
+export {
+  Pivot,
+  type PivotDimension,
+  type PivotLayout,
+  type PivotMeasureField,
+  type PivotProps,
+  type PivotValueArgs,
+} from './data-visualization/pivot'
 
 // Controls
 export { ActionInput, ActionSelect, type ActionInputProps, type ActionSelectProps } from './controls/action-fields'

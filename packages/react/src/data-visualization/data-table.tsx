@@ -61,6 +61,14 @@ export type DataTableProps<R extends Row = Row> = {
   defaultView?: string
   /** The sort before anyone clicks a header, when there are no views. */
   sorts?: ReadonlyArray<Sort>
+  /**
+   * The search's own predicate in place of matching the `searchable`
+   * columns: see `TableRequest.search.clause` (`:nexus_term` is the term).
+   * Setting it shows the search box.
+   */
+  searchClause?: string
+  /** The search box's placeholder. */
+  searchPlaceholder?: string
   /** Rows per page. Default 100. */
   pageSize?: number
   /** Shows an Export button that downloads every row as this file. */
@@ -68,12 +76,46 @@ export type DataTableProps<R extends Row = Row> = {
   onRowClick?: (row: R) => void
   /** More controls in the header, before Export. */
   actions?: ReactNode
+  /** More controls in the toolbar, after the filter chips. */
+  toolbar?: ReactNode
+  /** A row under the toolbar (a bulk-edit bar, a notice). */
+  notice?: ReactNode
+  /**
+   * The view, search and picked filters, when the page holds them (in the
+   * URL, say, or to act on the same rows). Omitted, the table holds its own.
+   * Give `onStateChange` with it.
+   */
+  state?: TableState
+  onStateChange?: (next: TableState) => void
   /** Names the block for the app's inspector tabs (comments). */
   id?: string
   className?: string
 }
 
 const SEARCH_DELAY_MS = 250
+
+/** What a reader changes: the view, the search and the picked filter values. */
+export type TableState = {
+  view: string
+  search: string
+  /** Picked values by column key; a column with none picked may be absent. */
+  picked: Readonly<Record<string, ReadonlyArray<string>>>
+}
+
+/**
+ * The filters a table applies in a state: the view's own, then each column's
+ * picked values (`in`). A page that acts on "the rows the table shows" sends
+ * these, with the search, to its action.
+ */
+export function tableFilters(views: ReadonlyArray<TableView>, state: TableState): Array<Filter> {
+  const view = views.find((v) => v.key === state.view)
+  return [
+    ...(view?.filters ?? []),
+    ...Object.entries(state.picked)
+      .filter(([, list]) => list.length > 0)
+      .map(([column, list]) => ({ column, op: 'in' as const, value: [...list] })),
+  ]
+}
 
 /** An export stops here (a server returns a bounded result). */
 export const EXPORT_ROW_LIMIT = 8000
@@ -93,39 +135,65 @@ export function DataTable<R extends Row = Row>({
   views = [],
   defaultView,
   sorts: defaultSorts = [],
+  searchClause,
+  searchPlaceholder,
   pageSize = 100,
   exportFilename,
   onRowClick,
   actions,
+  toolbar,
+  notice,
+  state: controlled,
+  onStateChange,
   id,
   className,
 }: DataTableProps<R>) {
   const { query } = useNexus()
-  const [viewKey, setViewKey] = useState(defaultView ?? views[0]?.key ?? '')
+  const [own, setOwn] = useState<TableState>(() => ({
+    view: defaultView ?? views[0]?.key ?? '',
+    search: '',
+    picked: {},
+  }))
+  const state = controlled ?? own
+  const setState = (patch: Partial<TableState>) => {
+    const next = { ...state, ...patch }
+    if (!controlled) setOwn(next)
+    onStateChange?.(next)
+  }
+  const viewKey = state.view
+  const term = state.search
+  const picked = state.picked
   const view = views.find((v) => v.key === viewKey)
-  const [text, setText] = useState('')
-  const [term, setTerm] = useState('')
-  const [picked, setPicked] = useState<Record<string, Array<string>>>({})
+  // The box shows what is typed; the search runs on it after a pause.
+  const [text, setText] = useState(term)
   const [sorts, setSorts] = useState<ReadonlyArray<Sort>>(view?.sorts ?? defaultSorts)
   const [page, setPage] = useState(0)
 
+  // A search set from outside (a link, a reset) shows in the box.
+  useEffect(() => setText(term), [term])
   useEffect(() => {
+    if (text === term) return
     const timer = setTimeout(() => {
-      setTerm(text)
+      setState({ search: text })
       setPage(0)
     }, SEARCH_DELAY_MS)
     return () => clearTimeout(timer)
+    // Only typing starts the timer.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text])
+  // A view set from outside brings its own sort, as a tab click does.
+  const [sortedFor, setSortedFor] = useState(viewKey)
+  if (sortedFor !== viewKey) {
+    setSortedFor(viewKey)
+    setSorts(view?.sorts ?? defaultSorts)
+    setPage(0)
+  }
 
   const searchColumns = useMemo(() => columns.filter((c) => c.searchable).map((c) => c.key), [columns])
   const filters = useMemo<Array<Filter>>(
-    () => [
-      ...(view?.filters ?? []),
-      ...Object.entries(picked)
-        .filter(([, list]) => list.length > 0)
-        .map(([column, list]) => ({ column, op: 'in' as const, value: list })),
-    ],
-    [view, picked],
+    () => tableFilters(views, state),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [views, viewKey, picked],
   )
 
   const valuesKey = JSON.stringify(values)
@@ -133,7 +201,7 @@ export function DataTable<R extends Row = Row>({
     try {
       return {
         statements: tableStatements(statement, values, {
-          search: { term, columns: searchColumns },
+          search: { term, columns: searchColumns, clause: searchClause },
           filters,
           // The row key last, so rows that tie keep one order and paging
           // neither repeats nor skips a row.
@@ -148,7 +216,7 @@ export function DataTable<R extends Row = Row>({
     }
     // `values` is compared by content.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [statement, valuesKey, term, searchColumns, filters, sorts, rowKey, page, pageSize])
+  }, [statement, valuesKey, term, searchColumns, searchClause, filters, sorts, rowKey, page, pageSize])
 
   const enabled = built.statements !== null
   const rows = useQuery(built.statements?.rows ?? '', built.statements?.values, { enabled, label: 'Rows' })
@@ -159,13 +227,7 @@ export function DataTable<R extends Row = Row>({
   const inView = columns.filter((c) => !view?.hidden?.includes(c.key))
   const shown = inView.filter((c) => !c.hidden)
 
-  const chooseView = (key: string) => {
-    const next = views.find((v) => v.key === key)
-    setViewKey(key)
-    setSorts(next?.sorts ?? defaultSorts)
-    setPicked({})
-    setPage(0)
-  }
+  const chooseView = (key: string) => setState({ view: key, picked: {} })
 
   const exportRows = async () => {
     if (!built.statements) return
@@ -193,13 +255,15 @@ export function DataTable<R extends Row = Row>({
           {views.length > 1 && (
             <Tabs tabs={views.map((v) => ({ key: v.key, label: v.label }))} value={viewKey} onValueChange={chooseView} />
           )}
-          {searchColumns.length > 0 && <SearchBox value={text} onValueChange={setText} />}
+          {(searchColumns.length > 0 || searchClause) && (
+            <SearchBox value={text} onValueChange={setText} placeholder={searchPlaceholder} />
+          )}
           {filterable.map((column) => {
             const chip = {
               label: column.label,
-              selected: picked[column.key] ?? [],
+              selected: [...(picked[column.key] ?? [])],
               onSelectedChange: (list: Array<string>) => {
-                setPicked((prev) => ({ ...prev, [column.key]: list }))
+                setState({ picked: { ...picked, [column.key]: list } })
                 setPage(0)
               },
             }
@@ -213,7 +277,9 @@ export function DataTable<R extends Row = Row>({
               />
             )
           })}
+          {toolbar}
         </div>
+        {notice}
         <Table
           columns={shown}
           rows={rows.rows as Array<R>}

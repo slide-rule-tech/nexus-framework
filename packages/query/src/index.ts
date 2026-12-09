@@ -31,3 +31,20 @@ export {
   type TableRequest,
   type TableStatements,
 } from './table'
+export {
+  bucketStart,
+  periodSpine,
+  PIVOT_AGGREGATIONS,
+  pivotStatement,
+  readPivotCells,
+  type PivotAggregation,
+  type PivotAxis,
+  type PivotCells,
+  type PivotDates,
+  type PivotGrain,
+  type PivotMeasure,
+  type PivotOrder,
+  type PivotPeriod,
+  type PivotSpec,
+  type PivotStatement,
+} from './pivot'

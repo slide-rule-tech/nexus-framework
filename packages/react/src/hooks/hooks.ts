@@ -102,6 +102,47 @@ export function useAction<Result = unknown>(name: string): UseActionResult<Resul
   }
 }
 
+export type UseActionQueryResult<Result> = {
+  data: Result | undefined
+  loading: boolean
+  fetching: boolean
+  error: string | null
+  refetch: () => void
+}
+
+/**
+ * A read that goes through a named action rather than a statement: one the
+ * server must answer itself (a count that has to match the write it guards,
+ * a lookup with logic past SQL). Cached like `useQuery`, so it runs again
+ * after any action and whenever the provider's `version` moves.
+ */
+export function useActionQuery<Result = unknown>(
+  name: string,
+  args: Record<string, unknown> = {},
+  { enabled = true }: { enabled?: boolean } = {},
+): UseActionQueryResult<Result> {
+  const { act, queryClient } = useNexus()
+  const result = useTanstackQuery<Result>(
+    {
+      queryKey: [NEXUS_QUERY_KEY, 'act', name, args],
+      queryFn: async () => {
+        if (!act) throw new Error(`No act() on <NexusProvider>, so "${name}" cannot run`)
+        return (await act(name, args)) as Result
+      },
+      enabled,
+      placeholderData: (previous) => previous,
+    },
+    queryClient,
+  )
+  return {
+    data: result.data,
+    loading: result.isPending && enabled,
+    fetching: result.isFetching,
+    error: result.error ? errorText(result.error) : null,
+    refetch: () => void result.refetch(),
+  }
+}
+
 export function errorText(error: unknown): string {
   const data = (error as { data?: unknown } | null)?.data
   if (typeof data === 'string' && data) return data
