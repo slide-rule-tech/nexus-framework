@@ -33,7 +33,7 @@ export type DataTableColumn<R extends Row = Row> = Column<R> & {
   filter?: ReadonlyArray<string | Option> | 'distinct'
   /** The search box matches this column. */
   searchable?: boolean
-  /** Not shown in any view; still searchable, filterable and exported. */
+  /** Not drawn in the table; still searchable, filterable (its chip shows) and exported. */
   hidden?: boolean
 }
 
@@ -154,7 +154,10 @@ export function DataTable<R extends Row = Row>({
   const rows = useQuery(built.statements?.rows ?? '', built.statements?.values, { enabled, label: 'Rows' })
   const count = useQuery(built.statements?.count ?? '', built.statements?.values, { enabled, label: 'Row count' })
   const total = count.rows[0]?.total
-  const shown = columns.filter((c) => !c.hidden && !view?.hidden?.includes(c.key))
+  // In this view: `hidden` columns are left out of the table but keep their
+  // chips and their place in the export; a view's own hidden ones go entirely.
+  const inView = columns.filter((c) => !view?.hidden?.includes(c.key))
+  const shown = inView.filter((c) => !c.hidden)
 
   const chooseView = (key: string) => {
     const next = views.find((v) => v.key === key)
@@ -167,10 +170,10 @@ export function DataTable<R extends Row = Row>({
   const exportRows = async () => {
     if (!built.statements) return
     const result = await query(`${built.statements.all}\nlimit ${EXPORT_ROW_LIMIT}`, built.statements.values)
-    download(exportFilename ?? 'export.csv', toCsv(shown, result.rows))
+    download(exportFilename ?? 'export.csv', toCsv(inView, result.rows))
   }
 
-  const filterable = shown.filter((c) => c.filter === 'distinct' || (c.filter && c.filter.length > 0))
+  const filterable = inView.filter((c) => c.filter === 'distinct' || (c.filter && c.filter.length > 0))
 
   return (
     <Card

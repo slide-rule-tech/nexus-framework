@@ -10,7 +10,16 @@
  * is the CSS variable `--series-color`, set where the series is drawn and
  * read by its marks, its legend swatch and its tooltip row.
  */
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react'
 
 import { cn } from '../../cn'
 import { formatValue, type FormatSpec } from '../../format'
@@ -25,6 +34,7 @@ export type ChartPart =
   | 'bar'
   | 'reference'
   | 'crosshair'
+  | 'highlight'
   | 'point'
   | 'tooltip'
   | 'legend'
@@ -63,19 +73,54 @@ export function formatNumber(value: number | null | undefined, format: ValueForm
   return String(formatValue({ value, format }))
 }
 
+/**
+ * What the pointer is over, for a chart's hover: set on move and on a tap,
+ * cleared when a mouse leaves or a tap lands outside `root`, and when the
+ * rows change (an index into old rows would point at the wrong one).
+ */
+export function useChartHover<T>(root: RefObject<HTMLElement | null>, rows: unknown) {
+  const [hover, setHover] = useState<T | null>(null)
+  useEffect(() => setHover(null), [rows])
+  useEffect(() => {
+    if (hover == null) return
+    const away = (event: globalThis.PointerEvent) => {
+      if (root.current && !root.current.contains(event.target as Node)) setHover(null)
+    }
+    document.addEventListener('pointerdown', away)
+    return () => document.removeEventListener('pointerdown', away)
+  }, [hover, root])
+  /** Handlers for the element that catches the pointer, given how to read it. */
+  const bind = (read: (event: PointerEvent<SVGElement>) => T | null) => ({
+    onPointerMove: (event: PointerEvent<SVGElement>) => setHover(read(event)),
+    onPointerDown: (event: PointerEvent<SVGElement>) => setHover(read(event)),
+    // A touch "leaves" as soon as the finger lifts: keep the tooltip until
+    // a tap lands elsewhere.
+    onPointerLeave: (event: PointerEvent<SVGElement>) => {
+      if (event.pointerType === 'mouse') setHover(null)
+    },
+    style: { touchAction: 'pan-y' } as CSSProperties,
+  })
+  return { hover, bind }
+}
+
 /** "Dec 9, 2026". */
 export function formatDay(time: number): string {
   return new Date(time).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
-/** Tick labels for a time axis: "Dec 9" within a year, "Dec 26" across years. */
+/**
+ * Tick labels for a time axis: "Dec 9" within one year, "Dec 9, 26" when the
+ * axis crosses into another, "Dec 26" over more than about a year.
+ */
 export function timeTickFormat([from, to]: [number, number]): (time: number) => string {
   const long = to - from > 330 * 86_400_000
-  return (time) =>
-    new Date(time).toLocaleDateString(
-      'en-US',
-      long ? { month: 'short', year: '2-digit' } : { month: 'short', day: 'numeric' },
-    )
+  const crosses = new Date(from).getFullYear() !== new Date(to).getFullYear()
+  const options: Intl.DateTimeFormatOptions = long
+    ? { month: 'short', year: '2-digit' }
+    : crosses
+      ? { month: 'short', day: 'numeric', year: '2-digit' }
+      : { month: 'short', day: 'numeric' }
+  return (time) => new Date(time).toLocaleDateString('en-US', options)
 }
 
 /** Measures its width and draws `children` once it has one. Fixed height. */
@@ -276,31 +321,44 @@ export function Point({ x, y, color, className }: { x: number; y: number; color:
 }
 
 /**
- * The tooltip, placed beside `x` (to its right on the left half, to its left
- * on the right half) inside a frame `width` wide.
+ * The tooltip, beside `x` (to its right on the left half, to its left on the
+ * right half), kept inside a frame `width` by `height`.
  */
 export function ChartTooltip({
   x,
   y,
   width,
+  height,
   className,
   children,
 }: {
   x: number
   y: number
   width: number
+  height: number
   className?: string
   children: ReactNode
 }) {
-  const flip = x > width / 2
+  const ref = useRef<HTMLDivElement>(null)
+  const [size, setSize] = useState({ w: 0, h: 0 })
+  useLayoutEffect(() => {
+    const element = ref.current
+    if (element && (element.offsetWidth !== size.w || element.offsetHeight !== size.h)) {
+      setSize({ w: element.offsetWidth, h: element.offsetHeight })
+    }
+  })
+  const wanted = x > width / 2 ? x - 12 - size.w : x + 12
+  const left = Math.max(0, Math.min(wanted, width - size.w))
+  const top = Math.max(0, Math.min(y, height - size.h))
   return (
     <div
+      ref={ref}
       data-chart-part="tooltip"
       className={cn(
-        'bg-popover text-popover-foreground pointer-events-none absolute z-10 max-w-sm min-w-40 space-y-2 rounded-md border p-3 text-xs shadow-md',
+        'bg-popover text-popover-foreground pointer-events-none absolute z-10 min-w-40 space-y-2 rounded-md border p-3 text-xs shadow-md',
         className,
       )}
-      style={{ top: Math.max(0, y), left: flip ? undefined : x + 12, right: flip ? width - x + 12 : undefined }}
+      style={{ left, top, maxWidth: Math.min(384, width) }}
     >
       {children}
     </div>

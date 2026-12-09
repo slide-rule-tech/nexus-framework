@@ -88,7 +88,7 @@ Deploying: [`infra/deploy/README.md`](infra/deploy/README.md).
 ```bash
 npm install
 npm run typecheck
-npm test            # vitest: the query engine's tests
+npm test            # vitest: the query engine's and the charts' tests
 ```
 
 Inside an app's checkout (`framework/` as a submodule), do not run

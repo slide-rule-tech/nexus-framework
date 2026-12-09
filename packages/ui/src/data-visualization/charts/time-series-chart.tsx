@@ -1,6 +1,6 @@
 import { scaleLinear, scaleTime } from 'd3-scale'
 import { area, curveLinear, curveMonotoneX, curveStepAfter, line, type CurveFactory } from 'd3-shape'
-import { useState, type PointerEvent, type ReactNode } from 'react'
+import { useRef, type PointerEvent, type ReactNode } from 'react'
 
 import { cn } from '../../cn'
 import { nearestIndex, textWidth, toNumber, toTime, valueExtent, type ChartRow } from './chart-math'
@@ -20,6 +20,7 @@ import {
   seriesStyle,
   timeTickFormat,
   TooltipRow,
+  useChartHover,
   type ChartClassNames,
   type ChartSeries,
   type Reference,
@@ -89,7 +90,8 @@ export function TimeSeriesChart({
   className,
   classNames = {},
 }: TimeSeriesChartProps) {
-  const [hover, setHover] = useState<number | null>(null)
+  const root = useRef<HTMLDivElement>(null)
+  const { hover, bind } = useChartHover<number>(root, rows)
 
   const points = rows.flatMap((row) => {
     const t = toTime(row[x])
@@ -112,12 +114,15 @@ export function TimeSeriesChart({
   const yTicks = y.ticks(5).map((v) => ({ value: v, label: formatNumber(v, yFormat) }))
   const tickFormat = xFormat ?? timeTickFormat(domain)
 
-  const legendItems = series.map((s, i) => ({ key: s.key, label: s.label, color: colors[i], dashed: s.mark === 'band' }))
+  const legendItems = series.map((s, i) => ({ key: `${i}-${s.key}`, label: s.label, color: colors[i], dashed: s.mark === 'band' }))
 
   return (
-    <div data-block="time-series-chart" className={cn('space-y-3', className)}>
+    <div ref={root} data-block="time-series-chart" className={cn('space-y-3', className)}>
       <ChartFrame height={height} label={label} className={classNames.frame}>
         {(width) => {
+          if (points.length === 0) {
+            return <p className="text-muted-foreground text-sm">Nothing to show: no row has a time in "{x}".</p>
+          }
           const margin = {
             top: 12,
             right: 16,
@@ -131,16 +136,20 @@ export function TimeSeriesChart({
           const xAt = (t: number) => xs(t)
           const baseline = ys(Math.max(extent[0], Math.min(0, extent[1])))
           const shape = CURVES[curve]
-          const ticks = xs
-            .ticks(Math.max(2, Math.floor((innerRight - margin.left) / 90)))
-            .map((d) => ({ at: xs(d), label: tickFormat(d.getTime()) }))
+          // As many ticks as labels fit, with room between them; d3 treats the
+          // count as a hint, so lower it until the ticks fit.
+          const fit = Math.max(2, Math.floor((innerRight - margin.left) / (textWidth(tickFormat(domain[0])) + 24)))
+          let hint = fit
+          let times = xs.ticks(hint)
+          while (times.length > fit && hint > 1) times = xs.ticks(--hint)
+          const ticks = times.map((d) => ({ at: xs(d), label: tickFormat(d.getTime()) }))
 
           const hovered = hover == null ? null : points[hover]
-          const onMove = (event: PointerEvent<SVGRectElement>) => {
-            const box = event.currentTarget.ownerSVGElement?.getBoundingClientRect()
-            if (!box || points.length === 0) return
+          const read = (event: PointerEvent<SVGElement>) => {
+            const box = (event.currentTarget as SVGGraphicsElement).ownerSVGElement?.getBoundingClientRect()
+            if (!box) return null
             const t = xs.invert(event.clientX - box.left).getTime()
-            setHover(nearestIndex(points.map((p) => p.t), t))
+            return nearestIndex(points.map((p) => p.t), t)
           }
 
           return (
@@ -185,11 +194,11 @@ export function TimeSeriesChart({
                         .x((p) => xAt(p.t))
                         .y((p) => ys(get(p)!))(points) ?? undefined
                     return (
-                      <g key={s.key} data-chart-part="band" data-series={s.key} style={seriesStyle(colors[i])}
+                      <g key={`${i}-${s.key}`} data-chart-part="band" data-series={s.key} style={seriesStyle(colors[i])}
                         className={cn(classNames.band, s.className)}>
-                        <path d={fill(points) ?? undefined} className="fill-(--series-color) [fill-opacity:0.15]" />
-                        <path d={edge(lo)} className="fill-none stroke-(--series-color) [stroke-dasharray:4_3]" />
-                        <path d={edge(hi)} className="fill-none stroke-(--series-color) [stroke-dasharray:4_3]" />
+                        <path data-mark="area" d={fill(points) ?? undefined} className="fill-(--series-color) [fill-opacity:0.15]" />
+                        <path data-mark="low" d={edge(lo)} className="fill-none stroke-(--series-color) [stroke-dasharray:4_3]" />
+                        <path data-mark="high" d={edge(hi)} className="fill-none stroke-(--series-color) [stroke-dasharray:4_3]" />
                       </g>
                     )
                   }
@@ -208,11 +217,16 @@ export function TimeSeriesChart({
                           .y0(baseline)
                           .y1((p) => ys(value(p)!))(points)
                       : null
+                  // A single point draws no line or area: mark it with a dot.
+                  const defined = points.filter((p) => value(p) != null)
                   return (
-                    <g key={s.key} data-chart-part="mark" data-series={s.key} style={seriesStyle(colors[i])}
+                    <g key={`${i}-${s.key}`} data-chart-part="mark" data-series={s.key} style={seriesStyle(colors[i])}
                       className={cn(classNames.mark, s.className)}>
-                      {fill ? <path d={fill} className="fill-(--series-color) [fill-opacity:0.35]" /> : null}
-                      <path d={path ?? undefined} className="fill-none stroke-(--series-color) [stroke-width:2]" />
+                      {fill ? <path data-mark="area" d={fill} className="fill-(--series-color) [fill-opacity:0.35]" /> : null}
+                      <path data-mark="line" d={path ?? undefined} className="fill-none stroke-(--series-color) [stroke-width:2]" />
+                      {defined.length === 1 ? (
+                        <circle data-mark="dot" cx={xAt(defined[0].t)} cy={ys(value(defined[0])!)} r={3.5} className="fill-(--series-color)" />
+                      ) : null}
                     </g>
                   )
                 })}
@@ -233,7 +247,7 @@ export function TimeSeriesChart({
                       const v = toNumber(hovered.row[s.mark === 'band' ? s.high : s.key])
                       return v == null || s.mark === 'band'
                         ? []
-                        : [<Point key={s.key} x={xAt(hovered.t)} y={ys(v)} color={colors[i]} className={classNames.point} />]
+                        : [<Point key={`${i}-${s.key}`} x={xAt(hovered.t)} y={ys(v)} color={colors[i]} className={classNames.point} />]
                     })}
                   </>
                 ) : null}
@@ -243,12 +257,11 @@ export function TimeSeriesChart({
                   width={Math.max(0, innerRight - margin.left)}
                   height={Math.max(0, bottom - margin.top)}
                   className="fill-transparent"
-                  onPointerMove={onMove}
-                  onPointerLeave={() => setHover(null)}
+                  {...bind(read)}
                 />
               </svg>
               {hovered ? (
-                <ChartTooltip x={xAt(hovered.t)} y={margin.top} width={width} className={classNames.tooltip}>
+                <ChartTooltip x={xAt(hovered.t)} y={margin.top} width={width} height={height} className={classNames.tooltip}>
                   {tooltip ? (
                     tooltip(hovered.row)
                   ) : (
@@ -261,11 +274,11 @@ export function TimeSeriesChart({
                             const hi = toNumber(hovered.row[s.high])
                             if (lo == null && hi == null) return []
                             const value = `${formatNumber(lo, yFormat)} – ${formatNumber(hi, yFormat)}`
-                            return [<TooltipRow key={s.key} color={colors[i]} label={s.label} value={value} />]
+                            return [<TooltipRow key={`${i}-${s.key}`} color={colors[i]} label={s.label} value={value} />]
                           }
                           const v = toNumber(hovered.row[s.key])
                           if (v == null) return []
-                          return [<TooltipRow key={s.key} color={colors[i]} label={s.label} value={formatNumber(v, yFormat)} />]
+                          return [<TooltipRow key={`${i}-${s.key}`} color={colors[i]} label={s.label} value={formatNumber(v, yFormat)} />]
                         })}
                       </div>
                     </>

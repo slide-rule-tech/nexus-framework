@@ -1,6 +1,6 @@
 import { scaleBand, scaleLinear } from 'd3-scale'
 import { stack, stackOffsetDiverging } from 'd3-shape'
-import { useState, type PointerEvent, type ReactNode } from 'react'
+import { useRef, type PointerEvent, type ReactNode } from 'react'
 
 import { cn } from '../../cn'
 import { textWidth, toNumber, valueExtent, type ChartRow } from './chart-math'
@@ -16,6 +16,7 @@ import {
   seriesColor,
   seriesStyle,
   TooltipRow,
+  useChartHover,
   type ChartClassNames,
   type ChartSeries,
   type Reference,
@@ -83,7 +84,8 @@ export function BarChart({
   className,
   classNames = {},
 }: BarChartProps) {
-  const [hover, setHover] = useState<{ index: number; x: number; y: number } | null>(null)
+  const root = useRef<HTMLDivElement>(null)
+  const { hover, bind } = useChartHover<{ index: number; x: number; y: number }>(root, rows)
   const colors = series.map((s, i) => seriesColor(s, i))
   const keys = series.map((s) => s.key)
   const categories = rows.map((row, index) => ({ index, label: categoryFormat(row[category]) }))
@@ -116,7 +118,7 @@ export function BarChart({
   const horizontal = orientation === 'horizontal'
 
   return (
-    <div data-block="bar-chart" className={cn('space-y-3', className)}>
+    <div ref={root} data-block="bar-chart" className={cn('space-y-3', className)}>
       <ChartFrame height={height} label={label} className={classNames.frame}>
         {(width) => {
           const leftLabels = horizontal ? categories.map((c) => c.label) : valueTicks.map((t) => t.label)
@@ -142,11 +144,13 @@ export function BarChart({
               ? { x: a, y: start + offset, width: Math.max(0, b - a), height: thickness }
               : { x: start + offset, y: b, width: thickness, height: Math.max(0, a - b) }
           }
-          const onMove = (index: number) => (event: PointerEvent<SVGRectElement>) => {
-            const box = event.currentTarget.ownerSVGElement?.getBoundingClientRect()
-            if (!box) return
-            setHover({ index, x: event.clientX - box.left, y: Math.max(0, event.clientY - box.top - 24) })
+          const read = (index: number) => (event: PointerEvent<SVGElement>) => {
+            const box = (event.currentTarget as SVGGraphicsElement).ownerSVGElement?.getBoundingClientRect()
+            if (!box) return null
+            return { index, x: event.clientX - box.left, y: Math.max(0, event.clientY - box.top - 24) }
           }
+          // Each category's hover zone: its bar and half the gap either side.
+          const zone = (index: number) => (band(index) ?? 0) - (band.step() - band.bandwidth()) / 2
           const categoryTicks = categories.map((c) => ({
             at: (band(c.index) ?? 0) + band.bandwidth() / 2,
             label: horizontal ? clip(c.label, margin.left - 12) : clip(c.label, band.step()),
@@ -179,10 +183,11 @@ export function BarChart({
                 />
                 {hover ? (
                   <rect
+                    data-chart-part="highlight"
                     {...(horizontal
                       ? { x: margin.left, width: right - margin.left, y: band(hover.index) ?? 0, height: band.bandwidth() }
                       : { y: margin.top, height: bottom - margin.top, x: band(hover.index) ?? 0, width: band.bandwidth() })}
-                    className="fill-muted/60 pointer-events-none"
+                    className={cn('fill-muted/60 pointer-events-none', classNames.highlight)}
                   />
                 ) : null}
                 {segments.map((list, r) =>
@@ -200,12 +205,12 @@ export function BarChart({
                 {references.map((ref) => {
                   const at = vs(ref.value)
                   return horizontal ? (
-                    <g key={ref.value} data-chart-part="reference" className={cn('text-destructive', classNames.reference, ref.className)}>
+                    <g key={`${ref.value}-${ref.label ?? ''}`} data-chart-part="reference" className={cn('text-destructive', classNames.reference, ref.className)}>
                       <line x1={at} x2={at} y1={margin.top} y2={bottom} className="stroke-current [stroke-dasharray:6_4]" />
                       {ref.label ? <text x={at + 4} y={margin.top + 10} className="fill-current text-xs">{ref.label}</text> : null}
                     </g>
                   ) : (
-                    <ReferenceLine key={ref.value} y={at} x0={margin.left} x1={right} label={ref.label}
+                    <ReferenceLine key={`${ref.value}-${ref.label ?? ''}`} y={at} x0={margin.left} x1={right} label={ref.label}
                       className={cn(classNames.reference, ref.className)} />
                   )
                 })}
@@ -213,16 +218,15 @@ export function BarChart({
                   <rect
                     key={c.index}
                     {...(horizontal
-                      ? { x: margin.left, width: Math.max(0, right - margin.left), y: band(c.index) ?? 0, height: band.step() }
-                      : { y: margin.top, height: Math.max(0, bottom - margin.top), x: band(c.index) ?? 0, width: band.step() })}
+                      ? { x: margin.left, width: Math.max(0, right - margin.left), y: zone(c.index), height: band.step() }
+                      : { y: margin.top, height: Math.max(0, bottom - margin.top), x: zone(c.index), width: band.step() })}
                     className="fill-transparent"
-                    onPointerMove={onMove(c.index)}
-                    onPointerLeave={() => setHover(null)}
+                    {...bind(read(c.index))}
                   />
                 ))}
               </svg>
               {hover && rows[hover.index] ? (
-                <ChartTooltip x={hover.x} y={hover.y} width={width} className={classNames.tooltip}>
+                <ChartTooltip x={hover.x} y={hover.y} width={width} height={height} className={classNames.tooltip}>
                   {tooltip ? (
                     tooltip(rows[hover.index])
                   ) : (
@@ -230,7 +234,7 @@ export function BarChart({
                       <div className="font-medium">{categories[hover.index].label}</div>
                       <div className="space-y-0.5">
                         {series.map((s, i) => (
-                          <TooltipRow key={s.key} color={colors[i]} label={s.label}
+                          <TooltipRow key={`${i}-${s.key}`} color={colors[i]} label={s.label}
                             value={formatNumber(toNumber(rows[hover.index][s.key]), valueFormat)} />
                         ))}
                       </div>
@@ -244,7 +248,7 @@ export function BarChart({
       </ChartFrame>
       {legend ? (
         <Legend
-          items={series.map((s, i) => ({ key: s.key, label: s.label, color: colors[i] }))}
+          items={series.map((s, i) => ({ key: `${i}-${s.key}`, label: s.label, color: colors[i] }))}
           className={classNames.legend}
         />
       ) : null}
