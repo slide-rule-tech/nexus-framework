@@ -83,7 +83,9 @@ function label(day: string): string {
 
 /**
  * Pick a span of days: a preset or two clicks on a two-month calendar, then
- * Apply. Nothing changes until Apply; Cancel or closing leaves the value.
+ * Apply. The first click always starts a new range and the second ends it
+ * (before the start, the two swap), so any start can be picked whatever is
+ * selected. Nothing changes until Apply; Cancel or closing leaves the value.
  */
 export function DateRangePicker({
   value,
@@ -95,19 +97,37 @@ export function DateRangePicker({
 }: DateRangePickerProps) {
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState<DateRange>(value)
-  const valid = isDay(draft.from) && isDay(draft.to) && draft.from <= draft.to
+  /** After a first click: the start is set and the next click ends the range. */
+  const [picking, setPicking] = useState(false)
+  const valid = !picking && isDay(draft.from) && isDay(draft.to) && draft.from <= draft.to
   const changed = draft.from !== value.from || draft.to !== value.to
   const custom = defaultValue !== undefined && (value.from !== defaultValue.from || value.to !== defaultValue.to)
 
   function onOpenChange(next: boolean) {
-    if (next) setDraft(value)
+    if (next) {
+      setDraft(value)
+      setPicking(false)
+    }
     setOpen(next)
   }
 
-  function onSelect(range: DayPickerRange | undefined) {
-    if (!range?.from) return
-    const from = fromLocalDate(range.from)
-    setDraft({ from, to: range.to ? fromLocalDate(range.to) : from })
+  // react-day-picker's own range rule moves whichever end is nearer the
+  // click, so with a range selected a later day can never become the start.
+  // The clicked day decides here instead: first click starts, second ends.
+  function onDayClick(date: Date) {
+    const day = fromLocalDate(date)
+    if (!picking) {
+      setDraft({ from: day, to: day })
+      setPicking(true)
+      return
+    }
+    setDraft((d) => (day < d.from ? { from: day, to: d.from } : { from: d.from, to: day }))
+    setPicking(false)
+  }
+
+  function choosePreset(range: DateRange) {
+    setDraft(range)
+    setPicking(false)
   }
 
   function apply() {
@@ -148,7 +168,7 @@ export function DateRangePicker({
                     variant="ghost"
                     size="sm"
                     className="h-7 w-full justify-start px-2 text-xs"
-                    onClick={() => setDraft(preset.range())}
+                    onClick={() => choosePreset(preset.range())}
                   >
                     {preset.label}
                   </Button>
@@ -158,13 +178,19 @@ export function DateRangePicker({
             <Calendar
               mode="range"
               defaultMonth={isDay(draft.from) ? toLocalDate(draft.from) : undefined}
-              selected={isDay(draft.from) ? { from: toLocalDate(draft.from), to: isDay(draft.to) ? toLocalDate(draft.to) : undefined } : undefined}
-              onSelect={onSelect}
+              selected={
+                isDay(draft.from)
+                  ? { from: toLocalDate(draft.from), to: !picking && isDay(draft.to) ? toLocalDate(draft.to) : undefined }
+                  : undefined
+              }
+              onSelect={(_range: DayPickerRange | undefined, date: Date) => onDayClick(date)}
               numberOfMonths={2}
             />
           </div>
           <div className="bg-muted/30 flex items-center justify-between border-t p-3">
-            <div className="text-muted-foreground text-sm">{valid && `${label(draft.from)} - ${label(draft.to)}`}</div>
+            <div className="text-muted-foreground text-sm">
+              {picking ? `${label(draft.from)} - pick the end date` : valid && `${label(draft.from)} - ${label(draft.to)}`}
+            </div>
             <div className="flex gap-2">
               <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)}>
                 Cancel
