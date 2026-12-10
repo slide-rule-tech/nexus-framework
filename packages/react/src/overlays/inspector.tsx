@@ -12,5 +12,13 @@ export type InspectorProps = {
 export function Inspector({ id, queries }: InspectorProps) {
   const { inspectorTabs } = useNexus()
   const extra = id && inspectorTabs ? inspectorTabs(id) : null
-  return <QueryInspector queries={queries} tabs={extra?.tabs} commentsTab={extra?.button} />
+  return (
+    <QueryInspector
+      queries={queries}
+      tabs={extra?.tabs}
+      commentsTab={extra?.button}
+      anchorId={id}
+      openTab={extra?.open ? extra.button : undefined}
+    />
+  )
 }

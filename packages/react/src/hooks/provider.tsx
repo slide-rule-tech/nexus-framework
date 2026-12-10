@@ -34,7 +34,12 @@ export type NexusBackend = {
  * (comments on the block, say). `button` names a tab that also gets its own
  * button beside the code button.
  */
-export type InspectorTabs = (id: string) => { tabs: Array<Tab>; button?: string } | null
+/**
+ * The app's own tabs for a block's inspector, by the block's id. `button`
+ * names the tab a speech-bubble button opens; `open` opens the inspector on
+ * that tab when the page loads (a link to one comment).
+ */
+export type InspectorTabs = (id: string) => { tabs: Array<Tab>; button?: string; open?: boolean } | null
 
 type NexusContextValue = NexusBackend & {
   queryClient: QueryClient
