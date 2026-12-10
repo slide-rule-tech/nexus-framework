@@ -25,6 +25,14 @@ export type ButtonProps = ComponentProps<'button'> & {
 const BASE =
   "inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
 
+/** A button's classes, for something that must look like one (a calendar day, a nav arrow). */
+export function buttonClass({
+  variant = 'default',
+  size = 'default',
+}: { variant?: keyof typeof VARIANT; size?: keyof typeof SIZE } = {}): string {
+  return cn(BASE, VARIANT[variant], SIZE[size])
+}
+
 export function Button({ className, variant = 'default', size = 'default', type = 'button', ...props }: ButtonProps) {
   return (
     <button

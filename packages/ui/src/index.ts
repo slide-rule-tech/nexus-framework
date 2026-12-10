@@ -68,7 +68,8 @@ export {
 } from './data-visualization/charts/chart-parts'
 
 // Controls
-export { Button, LinkButton, type ButtonProps, type LinkButtonProps } from './controls/button'
+export { Button, LinkButton, buttonClass, type ButtonProps, type LinkButtonProps } from './controls/button'
+export { Calendar, type CalendarProps } from './controls/calendar'
 export { Checkbox, type CheckboxProps } from './controls/checkbox'
 export {
   DateRangePicker,
@@ -76,7 +77,19 @@ export {
   type DateRangePickerProps,
   type DateRangePreset,
 } from './controls/date-range-picker'
-export { addDays, addMonths, formatDate, formatRange, isDay, today, type DateRange } from './controls/dates'
+export {
+  addDays,
+  addMonths,
+  endOfMonth,
+  formatDate,
+  formatRange,
+  fromLocalDate,
+  isDay,
+  startOfMonth,
+  toLocalDate,
+  today,
+  type DateRange,
+} from './controls/dates'
 export { Combobox, type ComboboxProps, type Option } from './controls/combobox'
 export { MultiCombobox, type MultiComboboxProps, type NestedOption } from './controls/multi-combobox'
 export { Input } from './controls/input'
@@ -117,3 +130,13 @@ export { Card, type CardProps } from './layout/card'
 export { Fields, Section, type Field, type FieldsProps, type SectionProps } from './layout/fields'
 export { Notice, type NoticeProps } from './layout/notice'
 export { Page, type PageProps } from './layout/page'
+export {
+  SidebarLayout,
+  SidebarNav,
+  TopBar,
+  type SidebarGroup,
+  type SidebarItem,
+  type SidebarLayoutProps,
+  type SidebarLinkRenderer,
+  type SidebarNavProps,
+} from './layout/sidebar-layout'
