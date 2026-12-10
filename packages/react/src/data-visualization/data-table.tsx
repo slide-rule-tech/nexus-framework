@@ -41,6 +41,8 @@ export type DataTableColumn<R extends Row = Row> = Column<R> & {
   hidden?: boolean
   /** Not drawn until the reader ticks it in the Columns menu; always exported. */
   optional?: boolean
+  /** False leaves the column out of the CSV (a column of buttons). Default true. */
+  exported?: boolean
 }
 
 /** A named starting point: filters, sort and hidden columns. */
@@ -110,8 +112,12 @@ export type TableState = {
    * `[least, most]`, either end '' for open.
    */
   picked: Readonly<Record<string, ReadonlyArray<string>>>
-  /** The keys of the columns drawn, when the reader chose them; absent: every column that is not `optional`. */
-  columns?: ReadonlyArray<string>
+  /**
+   * The keys of the columns drawn, when the reader chose them; null or
+   * absent: every column that is not `optional`. In `usePageState` defaults
+   * give it `null`, which keeps the choice in the URL.
+   */
+  columns?: ReadonlyArray<string> | null
 }
 
 /**
@@ -317,7 +323,7 @@ export function DataTable<R extends Row = Row>({
   const exportRows = async () => {
     if (!built.statements) return
     const result = await query(`${built.statements.all}\nlimit ${EXPORT_ROW_LIMIT}`, built.statements.values)
-    download(exportFilename ?? 'export.csv', toCsv(inView, result.rows))
+    download(exportFilename ?? 'export.csv', toCsv(inView.filter((c) => c.exported !== false), result.rows))
   }
 
   const filterable = inView.filter((c) => typeof c.filter === 'string' || (c.filter && c.filter.length > 0))
@@ -335,7 +341,7 @@ export function DataTable<R extends Row = Row>({
               columns={choosable.map((c) => ({ key: c.key, label: c.label }))}
               shown={shownKeys}
               onShownChange={(next) => setState({ columns: next })}
-              onReset={chosenColumns ? () => setState({ columns: undefined }) : undefined}
+              onReset={chosenColumns ? () => setState({ columns: null }) : undefined}
             />
           )}
           {exportFilename && <ExportButton onExport={exportRows} />}

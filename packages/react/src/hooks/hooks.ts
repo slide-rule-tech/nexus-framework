@@ -132,7 +132,7 @@ export type UseActionQueryResult<Result> = {
   refetch: () => void
 }
 
-export type UseActionQueryOptions = {
+export type UseActionQueryOptions<Result = unknown> = {
   enabled?: boolean
   /**
    * Run again after every action and whenever the provider's `version`
@@ -141,8 +141,12 @@ export type UseActionQueryOptions = {
    * `refetch` and on `refetchInterval` only.
    */
   live?: boolean
-  /** Run again every this many milliseconds while mounted (a job's progress); false or omitted: never. */
-  refetchInterval?: number | false
+  /**
+   * Run again every this many milliseconds while mounted (a job's progress);
+   * false or omitted: never. A function decides from the latest answer
+   * ("poll while something is running").
+   */
+  refetchInterval?: number | false | ((data: Result | undefined) => number | false)
 }
 
 
@@ -156,13 +160,14 @@ export type UseActionQueryOptions = {
 export function useActionQuery<Result = unknown>(
   name: string,
   args: Record<string, unknown> = {},
-  { enabled = true, live = true, refetchInterval = false }: UseActionQueryOptions = {},
+  { enabled = true, live = true, refetchInterval = false }: UseActionQueryOptions<Result> = {},
 ): UseActionQueryResult<Result> {
   const { act, queryClient } = useNexus()
   const result = useTanstackQuery<Result>(
     {
       queryKey: [live ? NEXUS_QUERY_KEY : NEXUS_STATIC_QUERY_KEY, 'act', name, args],
-      refetchInterval,
+      refetchInterval:
+        typeof refetchInterval === 'function' ? (query) => refetchInterval(query.state.data) : refetchInterval,
       queryFn: async () => {
         if (!act) throw new Error(`No act() on <NexusProvider>, so "${name}" cannot run`)
         return (await act(name, args)) as Result
