@@ -132,12 +132,13 @@ function sameKind(value: unknown, reference: unknown): boolean {
 /**
  * A date range kept in two URL params (`rangeFrom`, `rangeTo`). Either
  * missing or malformed, the range is `defaults` (computed by the caller, so
- * "the last three months" moves with today).
+ * "the last three months" moves with today). The third value is those
+ * defaults, for a picker's Reset.
  */
 export function useDateRangeState(
   defaults: DateRange,
   { fromParam = 'rangeFrom', toParam = 'rangeTo' }: { fromParam?: string; toParam?: string } = {},
-): [DateRange, (range: DateRange) => void] {
+): [DateRange, (range: DateRange) => void, DateRange] {
   const url = useUrlState()
   const from = url.params[fromParam]
   const to = url.params[toParam]
@@ -159,5 +160,5 @@ export function useDateRangeState(
     },
     [url, defaults.from, defaults.to, fromParam, toParam],
   )
-  return [range, setRange]
+  return [range, setRange, defaults]
 }

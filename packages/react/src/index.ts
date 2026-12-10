@@ -29,11 +29,14 @@ export {
 export {
   errorText,
   NEXUS_QUERY_KEY,
+  NEXUS_STATIC_QUERY_KEY,
   useAction,
   useActionQuery,
   useQuery,
+  type UseActionQueryOptions,
   type UseActionQueryResult,
   type UseActionResult,
+  type UseQueryOptions,
   type UseQueryResult,
 } from './hooks/hooks'
 export {

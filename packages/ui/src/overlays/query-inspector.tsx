@@ -36,6 +36,10 @@ export type QueryInspectorProps = {
   /** Shows a speech-bubble button beside the code button that opens this tab. */
   commentsTab?: string
   title?: ReactNode
+  /** The DOM id on the buttons, so a link's `#hash` scrolls the block into view. */
+  anchorId?: string
+  /** Open on this tab when first drawn (a link straight to a block's comments). */
+  openTab?: string
 }
 
 /**
@@ -48,10 +52,17 @@ export type QueryInspectorProps = {
  * the code block (`[&_.token.keyword]:…`), so a stylesheet can recolor it;
  * the defaults are the One Light palette.
  */
-export function QueryInspector({ queries, tabs = [], commentsTab, title = 'Query Inspector' }: QueryInspectorProps) {
+export function QueryInspector({ queries, tabs = [], commentsTab, title = 'Query Inspector', anchorId, openTab }: QueryInspectorProps) {
   const [open, setOpen] = useState(false)
   const [which, setWhich] = useState(0)
   const [tab, setTab] = useState('sql')
+  // Asked to open (a link to this block's comments): once, when it is asked,
+  // which may be after the first draw (the app learns who is signed in late).
+  useEffect(() => {
+    if (openTab === undefined) return
+    setTab(openTab)
+    setOpen(true)
+  }, [openTab])
   const query = queries[Math.min(which, queries.length - 1)]
   const failed = queries.some((q) => q.error)
 
@@ -69,7 +80,7 @@ export function QueryInspector({ queries, tabs = [], commentsTab, title = 'Query
 
   return (
     <>
-      <span data-block="query-inspector" className="inline-flex items-center gap-1">
+      <span id={anchorId} data-block="query-inspector" className="inline-flex scroll-mt-24 items-center gap-1">
         <button
           type="button"
           onClick={() => openAt(failed ? 'error' : 'sql')}

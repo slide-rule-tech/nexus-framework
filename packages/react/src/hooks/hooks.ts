@@ -9,6 +9,9 @@ import { NEXUS_QUERY_KEY } from './keys'
 
 export { NEXUS_QUERY_KEY }
 
+/** The key prefix of reads made with `live: false`: no action or `version` change re-runs them. */
+export const NEXUS_STATIC_QUERY_KEY = 'nexus.static'
+
 export type UseQueryResult = {
   rows: Array<Row>
   columns: Array<string>
@@ -22,6 +25,26 @@ export type UseQueryResult = {
   inspect: InspectedQuery
 }
 
+export type UseQueryOptions = {
+  enabled?: boolean
+  /** Names the query in the inspector. */
+  label?: string
+  /**
+   * Run again after every action and whenever the provider's `version`
+   * moves. Default true. False for rows that never change while a page is
+   * open and are costly to send again (geometry, an archive): read once and
+   * kept until the page goes.
+   */
+  live?: boolean
+  /**
+   * While new values load, show the rows for the old ones. Default true: a
+   * table paging or a chart changing range stays steady. False for a read of
+   * ONE thing by its id (a sheet, a dialog about a row): the last thing's rows
+   * must not show under the next one's header, so it reads as loading.
+   */
+  keepPrevious?: boolean
+}
+
 /**
  * Run a statement and keep its rows. The statement is a fixed string; what
  * changes goes in `values`, by slot name. A change to either runs it again;
@@ -30,15 +53,16 @@ export type UseQueryResult = {
 export function useQuery(
   statement: string,
   values: SlotValues = {},
-  { enabled = true, label }: { enabled?: boolean; label?: string } = {},
+  { enabled = true, label, live = true, keepPrevious = true }: UseQueryOptions = {},
 ): UseQueryResult {
   const { query, queryClient } = useNexus()
   const result = useTanstackQuery<QueryResult>(
     {
-      queryKey: [NEXUS_QUERY_KEY, statement, values],
+      queryKey: [live ? NEXUS_QUERY_KEY : NEXUS_STATIC_QUERY_KEY, statement, values],
       queryFn: () => query(statement, values),
       enabled,
-      placeholderData: (previous) => previous,
+      ...(live ? {} : { staleTime: Infinity, gcTime: Infinity }),
+      placeholderData: keepPrevious ? (previous) => previous : undefined,
     },
     queryClient,
   )
@@ -115,27 +139,50 @@ export type UseActionQueryResult<Result> = {
   refetch: () => void
 }
 
+export type UseActionQueryOptions<Result = unknown> = {
+  enabled?: boolean
+  /**
+   * Run again after every action and whenever the provider's `version`
+   * moves. Default true. False for a read that is costly or reaches outside
+   * the app (a live device, a third-party API): it runs on mount, on
+   * `refetch` and on `refetchInterval` only.
+   */
+  live?: boolean
+  /**
+   * Run again every this many milliseconds while mounted (a job's progress);
+   * false or omitted: never. A function decides from the latest answer
+   * ("poll while something is running").
+   */
+  refetchInterval?: number | false | ((data: Result | undefined) => number | false)
+  /** As `useQuery`'s: false for a read of one thing by its id. Default true. */
+  keepPrevious?: boolean
+}
+
+
 /**
  * A read that goes through a named action rather than a statement: one the
  * server must answer itself (a count that has to match the write it guards,
- * a lookup with logic past SQL). Cached like `useQuery`, so it runs again
- * after any action and whenever the provider's `version` moves.
+ * a lookup with logic past SQL, state that lives outside the warehouse).
+ * Cached like `useQuery`, so it runs again after any action and whenever the
+ * provider's `version` moves, unless `live` is false.
  */
 export function useActionQuery<Result = unknown>(
   name: string,
   args: Record<string, unknown> = {},
-  { enabled = true }: { enabled?: boolean } = {},
+  { enabled = true, live = true, refetchInterval = false, keepPrevious = true }: UseActionQueryOptions<Result> = {},
 ): UseActionQueryResult<Result> {
   const { act, queryClient } = useNexus()
   const result = useTanstackQuery<Result>(
     {
-      queryKey: [NEXUS_QUERY_KEY, 'act', name, args],
+      queryKey: [live ? NEXUS_QUERY_KEY : NEXUS_STATIC_QUERY_KEY, 'act', name, args],
+      refetchInterval:
+        typeof refetchInterval === 'function' ? (query) => refetchInterval(query.state.data) : refetchInterval,
       queryFn: async () => {
         if (!act) throw new Error(`No act() on <NexusProvider>, so "${name}" cannot run`)
         return (await act(name, args)) as Result
       },
       enabled,
-      placeholderData: (previous) => previous,
+      placeholderData: keepPrevious ? (previous) => previous : undefined,
     },
     queryClient,
   )

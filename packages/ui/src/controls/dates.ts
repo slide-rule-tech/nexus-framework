@@ -39,6 +39,28 @@ export function addMonths(day: string, n: number): string {
   return format(year, month, Math.min(d, daysInMonth(year, month)))
 }
 
+/** The local-midnight `Date` of a day, for a calendar widget. */
+export function toLocalDate(day: string): Date {
+  const [y, m, d] = parseOrThrow(day)
+  return new Date(y, m - 1, d)
+}
+
+/** A `Date`'s local calendar day, `YYYY-MM-DD`. */
+export function fromLocalDate(date: Date): string {
+  return format(date.getFullYear(), date.getMonth() + 1, date.getDate())
+}
+
+/** The first day of the day's month. */
+export function startOfMonth(day: string): string {
+  return `${day.slice(0, 8)}01`
+}
+
+/** The last day of the day's month. */
+export function endOfMonth(day: string): string {
+  const [y, m] = parseOrThrow(day)
+  return format(y, m, daysInMonth(y, m))
+}
+
 /** One day for people: `Dec 9, 2026`. */
 export function formatDate(day: string): string {
   const [y, m, d] = parseOrThrow(day)
