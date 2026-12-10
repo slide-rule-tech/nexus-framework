@@ -305,3 +305,54 @@ function NavItem({
     </div>
   )
 }
+
+// ─── Fixed links under the pages (integrations, comments, settings) ───────────
+
+export type SidebarLink = {
+  key: string
+  href: string
+  label: string
+  icon?: ReactNode
+  /** At the right end: an unread count. Nothing for 0 or null. */
+  badge?: number | null
+}
+
+export type SidebarLinksProps = {
+  links: ReadonlyArray<SidebarLink>
+  /** The current path; a link is active on its own path and below it. */
+  current: string
+  link: SidebarLinkRenderer
+}
+
+/** The app's standing places under the pages, set off by a rule, as in Nexus. */
+export function SidebarLinks({ links, current, link }: SidebarLinksProps) {
+  return (
+    <div data-block="sidebar-links" className="border-border mt-4 space-y-0.5 border-t pt-4">
+      {links.map((entry) => {
+        const active = current === entry.href || current.startsWith(`${entry.href}/`)
+        return (
+          <div key={entry.key}>
+            {link({
+              href: entry.href,
+              className: cn(
+                'flex items-center gap-2 rounded px-2 py-1.5 text-sm transition-colors',
+                active ? 'bg-accent text-accent-foreground font-medium' : 'text-muted-foreground hover:text-foreground hover:bg-accent/50',
+              ),
+              children: (
+                <>
+                  {entry.icon}
+                  <span className="flex-1 truncate">{entry.label}</span>
+                  {entry.badge ? (
+                    <span className="bg-primary text-primary-foreground rounded-full px-1.5 text-[0.7rem] leading-4 font-medium">
+                      {entry.badge}
+                    </span>
+                  ) : null}
+                </>
+              ),
+            })}
+          </div>
+        )
+      })}
+    </div>
+  )
+}

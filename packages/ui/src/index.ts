@@ -132,10 +132,13 @@ export { Notice, type NoticeProps } from './layout/notice'
 export { Page, type PageProps } from './layout/page'
 export {
   SidebarLayout,
+  SidebarLinks,
   SidebarNav,
   TopBar,
   type SidebarGroup,
   type SidebarItem,
+  type SidebarLink,
+  type SidebarLinksProps,
   type SidebarLayoutProps,
   type SidebarLinkRenderer,
   type SidebarNavProps,
