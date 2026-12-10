@@ -74,8 +74,11 @@ export function NexusProvider({ query, act, queryClient, inspectorTabs, version,
   const seen = useRef(version)
   useEffect(() => {
     if (seen.current === version) return
+    // The first value to arrive is not a change: the page's reads are
+    // already running against it, so they are not sent twice on load.
+    const first = seen.current === undefined
     seen.current = version
-    void client.invalidateQueries({ queryKey: [NEXUS_QUERY_KEY] })
+    if (!first) void client.invalidateQueries({ queryKey: [NEXUS_QUERY_KEY] })
   }, [client, version])
   return (
     <NexusContext.Provider value={{ query, act, inspectorTabs, queryClient: client }}>

@@ -36,6 +36,13 @@ export type UseQueryOptions = {
    * kept until the page goes.
    */
   live?: boolean
+  /**
+   * While new values load, show the rows for the old ones. Default true: a
+   * table paging or a chart changing range stays steady. False for a read of
+   * ONE thing by its id (a sheet, a dialog about a row): the last thing's rows
+   * must not show under the next one's header, so it reads as loading.
+   */
+  keepPrevious?: boolean
 }
 
 /**
@@ -46,7 +53,7 @@ export type UseQueryOptions = {
 export function useQuery(
   statement: string,
   values: SlotValues = {},
-  { enabled = true, label, live = true }: UseQueryOptions = {},
+  { enabled = true, label, live = true, keepPrevious = true }: UseQueryOptions = {},
 ): UseQueryResult {
   const { query, queryClient } = useNexus()
   const result = useTanstackQuery<QueryResult>(
@@ -55,7 +62,7 @@ export function useQuery(
       queryFn: () => query(statement, values),
       enabled,
       ...(live ? {} : { staleTime: Infinity, gcTime: Infinity }),
-      placeholderData: (previous) => previous,
+      placeholderData: keepPrevious ? (previous) => previous : undefined,
     },
     queryClient,
   )
@@ -147,6 +154,8 @@ export type UseActionQueryOptions<Result = unknown> = {
    * ("poll while something is running").
    */
   refetchInterval?: number | false | ((data: Result | undefined) => number | false)
+  /** As `useQuery`'s: false for a read of one thing by its id. Default true. */
+  keepPrevious?: boolean
 }
 
 
@@ -160,7 +169,7 @@ export type UseActionQueryOptions<Result = unknown> = {
 export function useActionQuery<Result = unknown>(
   name: string,
   args: Record<string, unknown> = {},
-  { enabled = true, live = true, refetchInterval = false }: UseActionQueryOptions<Result> = {},
+  { enabled = true, live = true, refetchInterval = false, keepPrevious = true }: UseActionQueryOptions<Result> = {},
 ): UseActionQueryResult<Result> {
   const { act, queryClient } = useNexus()
   const result = useTanstackQuery<Result>(
@@ -173,7 +182,7 @@ export function useActionQuery<Result = unknown>(
         return (await act(name, args)) as Result
       },
       enabled,
-      placeholderData: (previous) => previous,
+      placeholderData: keepPrevious ? (previous) => previous : undefined,
     },
     queryClient,
   )

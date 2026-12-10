@@ -112,10 +112,15 @@ export function MultiCombobox({
                   role="button"
                   tabIndex={-1}
                   title="Remove"
+                  // Stop both: the trigger opens on pointer down and on click.
                   onPointerDown={(event) => {
                     event.preventDefault()
                     event.stopPropagation()
                     remove(chip.covers)
+                  }}
+                  onClick={(event) => {
+                    event.preventDefault()
+                    event.stopPropagation()
                   }}
                   className="opacity-60 hover:opacity-100"
                 >

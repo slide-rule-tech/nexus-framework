@@ -224,6 +224,8 @@ export function ColumnsMenu({ columns, shown, onShownChange, onReset }: ColumnsM
             <input
               type="checkbox"
               checked={shown.includes(column.key)}
+              // The last column shown stays: a table of no columns is a dead end.
+              disabled={shown.length === 1 && shown[0] === column.key}
               onChange={() => toggle(column.key)}
               className="accent-primary size-3.5"
             />
