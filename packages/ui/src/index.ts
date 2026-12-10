@@ -14,7 +14,7 @@
  * - `controls/` changes what is shown or saved: buttons, fields, pickers,
  *   tabs, search, filters, paging, export, date ranges.
  * - `overlays/` open over the page: sheets, popovers, the query inspector.
- * - `layout/` frames a page: the page, cards.
+ * - `layout/` frames a page: the page, cards, sections, labelled fields, notices.
  */
 export { cn } from './cn'
 export {
@@ -37,6 +37,7 @@ export {
 } from './data-visualization/pivot-grid'
 export { Stat, type StatProps } from './data-visualization/stat'
 export { Table, type Column, type TableProps, type TableRow, type TableSort } from './data-visualization/table'
+export { Tree, type TreeProps, type TreeRow } from './data-visualization/tree'
 export { BarChart, type BarChartProps } from './data-visualization/charts/bar-chart'
 export { TimeSeriesChart, type TimeSeries, type TimeSeriesChartProps } from './data-visualization/charts/time-series-chart'
 export { nearestIndex, toNumber, toTime, valueExtent, type ChartRow } from './data-visualization/charts/chart-math'
@@ -67,7 +68,7 @@ export {
 } from './data-visualization/charts/chart-parts'
 
 // Controls
-export { Button, type ButtonProps } from './controls/button'
+export { Button, LinkButton, type ButtonProps, type LinkButtonProps } from './controls/button'
 export { Checkbox, type CheckboxProps } from './controls/checkbox'
 export {
   DateRangePicker,
@@ -77,16 +78,21 @@ export {
 } from './controls/date-range-picker'
 export { addDays, addMonths, formatDate, formatRange, isDay, today, type DateRange } from './controls/dates'
 export { Combobox, type ComboboxProps, type Option } from './controls/combobox'
+export { MultiCombobox, type MultiComboboxProps, type NestedOption } from './controls/multi-combobox'
 export { Input } from './controls/input'
 export { SaveStatus, type SaveStatusProps } from './controls/save-status'
 export {
+  ColumnsMenu,
   ExportButton,
   FilterChip,
   Pager,
+  RangeChip,
   SearchBox,
+  type ColumnsMenuProps,
   type ExportButtonProps,
   type FilterChipProps,
   type PagerProps,
+  type RangeChipProps,
   type SearchBoxProps,
 } from './controls/table-controls'
 export { Tabs, type Tab, type TabsProps } from './controls/tabs'
@@ -108,4 +114,6 @@ export { classifyTable, extractTables, tableCategoryStyles, type TableCategory }
 
 // Layout
 export { Card, type CardProps } from './layout/card'
+export { Fields, Section, type Field, type FieldsProps, type SectionProps } from './layout/fields'
+export { Notice, type NoticeProps } from './layout/notice'
 export { Page, type PageProps } from './layout/page'

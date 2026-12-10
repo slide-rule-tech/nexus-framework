@@ -9,9 +9,11 @@ import {
 } from '@nexus/query'
 import {
   Card,
+  ColumnsMenu,
   ExportButton,
   FilterChip,
   Pager,
+  RangeChip,
   SearchBox,
   Table,
   Tabs,
@@ -26,15 +28,19 @@ import { useNexus, type Row } from '../hooks/provider'
 
 export type DataTableColumn<R extends Row = Row> = Column<R> & {
   /**
-   * Filter by this column, as a chip in the toolbar: the values to offer, or
-   * `distinct` to offer the column's own values (read with one more
-   * statement; for a text column).
+   * Filter by this column, as a chip in the toolbar:
+   * - the values to offer (`in` the picked ones);
+   * - `distinct`: the column's own values, read with one more statement (a text column);
+   * - `boolean`: Yes / No (`= true` or `= false`), for a boolean column;
+   * - `range`: at least / at most, for a number column.
    */
-  filter?: ReadonlyArray<string | Option> | 'distinct'
+  filter?: ReadonlyArray<string | Option> | 'distinct' | 'boolean' | 'range'
   /** The search box matches this column. */
   searchable?: boolean
-  /** Not drawn in the table; still searchable, filterable (its chip shows) and exported. */
+  /** Never drawn; still searchable, filterable (its chip shows) and exported. */
   hidden?: boolean
+  /** Not drawn until the reader ticks it in the Columns menu; always exported. */
+  optional?: boolean
 }
 
 /** A named starting point: filters, sort and hidden columns. */
@@ -94,25 +100,60 @@ export type DataTableProps<R extends Row = Row> = {
 
 const SEARCH_DELAY_MS = 250
 
-/** What a reader changes: the view, the search and the picked filter values. */
+/** What a reader changes: the view, the search, the picked filter values and the columns shown. */
 export type TableState = {
   view: string
   search: string
-  /** Picked values by column key; a column with none picked may be absent. */
+  /**
+   * Picked values by column key; a column with none picked may be absent. A
+   * `boolean` column holds `'true'` and/or `'false'`; a `range` column holds
+   * `[least, most]`, either end '' for open.
+   */
   picked: Readonly<Record<string, ReadonlyArray<string>>>
+  /** The keys of the columns drawn, when the reader chose them; absent: every column that is not `optional`. */
+  columns?: ReadonlyArray<string>
 }
 
 /**
  * The filters a table applies in a state: the view's own, then each column's
- * picked values (`in`). A page that acts on "the rows the table shows" sends
- * these, with the search, to its action.
+ * picks. A page that acts on "the rows the table shows" sends these, with
+ * the search, to its action. Give the columns when any filter is `boolean`
+ * or `range`; without them every pick is a list (`in`).
  */
-export function tableFilters(views: ReadonlyArray<TableView>, state: TableState): Array<Filter> {
-  return [
-    ...(viewOf(views, state.view)?.filters ?? []),
-    ...Object.entries(pickedLists(state.picked)).map(([column, list]) => ({ column, op: 'in' as const, value: list })),
-  ]
+export function tableFilters(
+  views: ReadonlyArray<TableView>,
+  state: TableState,
+  columns: ReadonlyArray<Pick<DataTableColumn, 'key' | 'filter'>> = [],
+): Array<Filter> {
+  const kind = new Map(columns.map((c) => [c.key, c.filter]))
+  const picks: Array<Filter> = []
+  for (const [column, list] of Object.entries(pickedLists(state.picked))) {
+    const filter = kind.get(column)
+    if (filter === 'boolean') {
+      const yes = list.includes('true')
+      const no = list.includes('false')
+      if (yes !== no) picks.push({ column, op: 'eq', value: yes })
+    } else if (filter === 'range') {
+      const [least, most] = [numberOrNull(list[0]), numberOrNull(list[1])]
+      if (least !== null) picks.push({ column, op: 'gte', value: least })
+      if (most !== null) picks.push({ column, op: 'lte', value: most })
+    } else {
+      picks.push({ column, op: 'in', value: list })
+    }
+  }
+  return [...(viewOf(views, state.view)?.filters ?? []), ...picks]
 }
+
+function numberOrNull(text: string | undefined): number | null {
+  if (text === undefined || text.trim() === '') return null
+  const value = Number(text.replace(/[$,\s]/g, ''))
+  return Number.isFinite(value) ? value : null
+}
+
+const BOOLEAN_OPTIONS: ReadonlyArray<Option> = [
+  { value: 'true', label: 'Yes' },
+  { value: 'false', label: 'No' },
+]
 
 /** The view by key; an unknown key (an old link) is the first view, never no view. */
 function viewOf(views: ReadonlyArray<TableView>, key: string): TableView | undefined {
@@ -179,6 +220,7 @@ export function DataTable<R extends Row = Row>({
   const viewKey = state.view
   const term = state.search
   const picked = useMemo(() => pickedLists(state.picked), [state.picked])
+  const chosenColumns = Array.isArray(state.columns) ? state.columns.map(String) : null
   const view = viewOf(views, viewKey)
   // The box shows what is typed; the search runs on it after a pause.
   const [text, setText] = useState(term)
@@ -215,9 +257,9 @@ export function DataTable<R extends Row = Row>({
 
   const searchColumns = useMemo(() => columns.filter((c) => c.searchable).map((c) => c.key), [columns])
   const filters = useMemo<Array<Filter>>(
-    () => tableFilters(views, state),
+    () => tableFilters(views, state, columns),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [views, viewKey, picked],
+    [views, viewKey, picked, columns],
   )
 
   const valuesKey = JSON.stringify(values)
@@ -263,8 +305,12 @@ export function DataTable<R extends Row = Row>({
   }, [totalRows, count.fetching, page, pageSize])
   // In this view: `hidden` columns are left out of the table but keep their
   // chips and their place in the export; a view's own hidden ones go entirely.
+  // `optional` ones are drawn when the reader ticks them.
   const inView = columns.filter((c) => !view?.hidden?.includes(c.key))
-  const shown = inView.filter((c) => !c.hidden)
+  const choosable = inView.filter((c) => !c.hidden)
+  const shownKeys = chosenColumns ?? choosable.filter((c) => !c.optional).map((c) => c.key)
+  const shown = choosable.filter((c) => shownKeys.includes(c.key))
+  const hasOptional = columns.some((c) => c.optional)
 
   const chooseView = (key: string) => setState({ view: key, picked: {} })
 
@@ -274,7 +320,7 @@ export function DataTable<R extends Row = Row>({
     download(exportFilename ?? 'export.csv', toCsv(inView, result.rows))
   }
 
-  const filterable = inView.filter((c) => c.filter === 'distinct' || (c.filter && c.filter.length > 0))
+  const filterable = inView.filter((c) => typeof c.filter === 'string' || (c.filter && c.filter.length > 0))
 
   return (
     <Card
@@ -284,6 +330,14 @@ export function DataTable<R extends Row = Row>({
       action={
         <>
           {actions}
+          {hasOptional && (
+            <ColumnsMenu
+              columns={choosable.map((c) => ({ key: c.key, label: c.label }))}
+              shown={shownKeys}
+              onShownChange={(next) => setState({ columns: next })}
+              onReset={chosenColumns ? () => setState({ columns: undefined }) : undefined}
+            />
+          )}
           {exportFilename && <ExportButton onExport={exportRows} />}
           <Inspector id={id} queries={[rows.inspect, count.inspect]} />
         </>
@@ -306,15 +360,25 @@ export function DataTable<R extends Row = Row>({
                 setPage(0)
               },
             }
-            return column.filter === 'distinct' ? (
-              <DistinctFilterChip key={column.key} statement={statement} values={values} column={column.key} {...chip} />
-            ) : (
-              <FilterChip
-                key={column.key}
-                options={column.filter!.map((o) => (typeof o === 'string' ? { value: o, label: o } : o))}
-                {...chip}
-              />
-            )
+            if (column.filter === 'range') {
+              const [least = '', most = ''] = picked[column.key] ?? []
+              return (
+                <RangeChip
+                  key={column.key}
+                  label={column.label}
+                  value={[least, most]}
+                  onValueChange={(next) => chip.onSelectedChange(next[0] || next[1] ? next : [])}
+                />
+              )
+            }
+            if (column.filter === 'distinct') {
+              return <DistinctFilterChip key={column.key} statement={statement} values={values} column={column.key} {...chip} />
+            }
+            const options =
+              column.filter === 'boolean'
+                ? BOOLEAN_OPTIONS
+                : (column.filter as ReadonlyArray<string | Option>).map((o) => (typeof o === 'string' ? { value: o, label: o } : o))
+            return <FilterChip key={column.key} options={options} {...chip} />
           })}
           {toolbar}
         </div>
