@@ -44,6 +44,8 @@ wrong deployment.
 | `dbt-run.sh -d <dir> [--poll] [dbt args]` | Run dbt in the dbt container; `--poll` builds only on a pending request from the app |
 | `install-timers.sh -d <dir>` | systemd user timers: nightly backup and dbt build, build-request poll, certificate refresh |
 | `verify.sh -d <dir>` | Health check; non-zero exit on any failure |
+| `release.sh -d <dir> [--repo <dir>] [--after-convex <fn>]… [--dbt auto\|always\|never]` | Release one commit: build the web and dbt images (tagged `<project>-<commit>`), deploy the Convex functions, switch `WEB_IMAGE` (back again if the new one does not answer), switch `DBT_IMAGE` and build dbt when `dbt/` changed, then `verify.sh`. Logged in `logs/release.log` and `release.state` |
+| `install-runner.sh <owner/repo> [<label>]` | A GitHub Actions runner on this host, for one private repository, as a systemd user service; a workflow there runs `release.sh` on merge (see [Deploying on merge](#deploying-on-merge)) |
 
 Always go through `dc` and `convex`. Compose lets shell variables override
 the env files, and the shell on a dev box may carry Convex Cloud credentials
@@ -125,3 +127,31 @@ sign-in keys are encrypted with live's `BETTER_AUTH_SECRET`, and the script
 copies it across.
 
 For names and certificates in front of both, see `../edge`.
+
+## Deploying on merge
+
+A deployment is reachable only on its host, so GitHub's own runners cannot
+deploy it. Instead the host runs a GitHub Actions runner registered to the
+app's repository (`install-runner.sh owner/repo`), and a workflow there runs
+`release.sh` on every push to the deployed branch:
+
+```yaml
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency: { group: deploy, cancel-in-progress: false }
+jobs:
+  release:
+    runs-on: [self-hosted, <host label>]
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: true }
+      - run: npm ci
+      - run: framework/infra/deploy/release.sh -d "$HOME/deployments/<name>" --repo "$GITHUB_WORKSPACE"
+```
+
+The runner acts as the host's user, beside every deployment's secrets, so:
+register it only to a private repository whose writers you trust (the script
+refuses a public one), and never give such a workflow a `pull_request`
+trigger.
